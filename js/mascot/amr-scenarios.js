@@ -132,7 +132,7 @@
         if (id==='mysteryshop') return x.verdict+'. Clicks, screens, fields, minutes and tags all count toward friction.';
         if (id==='capex') return 'Estimated CapEx share is '+x.ratio+'%. Ticket classifications still need review.';
         if (id==='roi') return x.payback;
-        if (id==='expgap') return x.critical+' touchpoints with a weighted gap of 6 or more.';
+        if (id==='expgap') return x.critical+' touchpoints with a weighted gap above 5.';
         if (id==='adr') return 'Leading option is '+x.winner+'.';
         if (after.transfer) return after.transfer;
         if (metric.category) return metric.category===prior.category ? 'This change keeps the same classification. Try another value.' : 'This change takes you into a different category. Which assumption could you verify first?';

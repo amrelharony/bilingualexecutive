@@ -7,6 +7,7 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.history = window.StorageHelpers.load('culture');
+            if (this.history.length) this.renderChart();
         },
 
         submitCheckin() {

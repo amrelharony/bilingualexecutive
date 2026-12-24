@@ -135,7 +135,7 @@ document.addEventListener('alpine:init', () => {
             // Worst 3 touchpoints by weighted gap
             const worstFirst = [...analyzed].sort((a, b) => b.weightedGap - a.weightedGap);
             const worst3 = worstFirst.slice(0, 3);
-            const criticalCount = analyzed.filter(t => t.weightedGap >= 6).length;
+            const criticalCount = analyzed.filter(t => t.weightedGap > 5).length; // every row labelled Critical or Severe
 
             // Overall verdict
             let verdict, verdictColor;
@@ -189,7 +189,7 @@ document.addEventListener('alpine:init', () => {
 - **Total Weighted Gap:** ${r.totalWeightedGap} points
 - **Estimated Churn Risk:** ${r.churnRiskPct}% of digitally active customers
 - **Verdict:** ${r.verdict}
-- **Critical Gaps (weighted 6+):** ${r.criticalCount} touchpoints
+- **Critical Gaps (weighted above 5):** ${r.criticalCount} touchpoints
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} CX Debt ${this.historyTrend.label} vs last assessment` : ''}
 
 ## TOUCHPOINT SCORES (impact-weighted)

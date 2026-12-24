@@ -251,7 +251,7 @@ const builders = {
       // The ladder is still too short.
       for (const s of [-.07, .07]) parts.push(put(key + 'rail' + s, 'box', x - .02, .06, z + .42 + s, .03, floor + .12, .03, {lean:-.12}));
       for (let s = 1; s < floor / .16; s++) parts.push(put(key + 'rung' + s, 'box', x - .02 + s * .16 * .12, .06 + s * .16, z + .42, .025, .025, .15));
-      labels.push({at:k ? [x, top + .56, z] : [x, .04, z + .62], foot:!k, text:' ' + t.name, value:`${t.score} of ${t.benchmark}`, gold:t.weightedGap >= 5});
+      labels.push({at:k ? [x, top + .56, z] : [x, .04, z + .62], foot:!k, text:' ' + t.name, value:`${t.score} of ${t.benchmark}`, gold:t.weightedGap > 5});
     });
     parts.unshift(put('square', 'box', 0, 0, 0, wide + .3, .03, rows * 1.9 + .2, {mark:5, tone:.65}));
     return {parts, labels, tip:.36, caption:`${n} pairs of towers. Each customer stands on your score, and the gold storeys next to them are the gap to the benchmark.`};

@@ -87,11 +87,13 @@ document.addEventListener('alpine:init', () => {
                 verdict: this.verdictFor(rk)
             }));
             const conf = this.confidence;
+            // One serious risk is enough to rule out STRONG, however good the average looks.
+            const active = summary.some(s => s.verdict.label === 'CRITICAL' || s.verdict.label === 'AT RISK');
             let tier;
-            if (conf >= 75)      tier = { label: 'STRONG',    color: 'text-green-400',  desc: 'No existential risks active. Maintain disciplined oversight cadence.' };
-            else if (conf >= 50) tier = { label: 'MIXED',     color: 'text-amber-400',  desc: 'One or more risks gaining velocity. Convene a focused board session.' };
-            else if (conf >= 25) tier = { label: 'EXPOSED',   color: 'text-orange-400', desc: 'Multiple existential risks active. Demand a 90-day mitigation plan.' };
-            else                 tier = { label: 'CRITICAL',  color: 'text-red-400',    desc: 'Exposed on all three fronts. Demand a CEO recovery plan within 30 days.' };
+            if (conf >= 75 && !active) tier = { label: 'STRONG',    color: 'text-green-400',  desc: 'No existential risks active. Maintain disciplined oversight cadence.' };
+            else if (conf >= 50)       tier = { label: 'MIXED',     color: 'text-amber-400',  desc: 'One or more risks gaining velocity. Convene a focused board session.' };
+            else if (conf >= 25)       tier = { label: 'EXPOSED',   color: 'text-orange-400', desc: 'Multiple existential risks active. Demand a 90-day mitigation plan.' };
+            else                       tier = { label: 'CRITICAL',  color: 'text-red-400',    desc: 'Exposed on all three fronts. Demand a CEO recovery plan within 30 days.' };
 
             // Board script — a paragraph the director can paste into a board-pack
             const ranked = [...summary].sort((a, b) => {

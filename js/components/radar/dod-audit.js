@@ -82,12 +82,17 @@ document.addEventListener('alpine:init', () => {
             } else if (coverageScore < 60) {
                 maturityTier = 'Developing'; tierColor = 'text-warn';
                 tierDesc = 'Significant gaps. Critical items may be missing. Risky to ship.';
+            } else if (criticalGaps.length) {
+                // A high share of ticked items cannot cover for an open critical one.
+                maturityTier = 'Solid with critical gaps'; tierColor = 'text-warn';
+                tierDesc = 'Good coverage, but critical items are open. Close them before you ship.';
             } else if (coverageScore < 80) {
                 maturityTier = 'Solid'; tierColor = 'text-primary';
                 tierDesc = 'Good coverage. Some gaps remain but risk is manageable.';
             } else {
                 maturityTier = 'Exemplary'; tierColor = 'text-green-400';
-                tierDesc = 'Full DoD coverage. Ship with confidence.';
+                tierDesc = coverageScore === 100 ? 'Full DoD coverage. Ship with confidence.'
+                    : 'All critical items are covered. Ship with confidence.';
             }
 
             const weakest = [...categoryResults].sort((a, b) => a.weightedScore - b.weightedScore)[0];

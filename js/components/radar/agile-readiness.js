@@ -235,9 +235,9 @@ document.addEventListener('alpine:init', () => {
                 focus,
                 radarLabels: ['Data', 'Delivery', 'Culture'],
                 radarValues: [
-                    Math.round((subA / 25) * 5),
-                    Math.round((subB / 25) * 5),
-                    Math.round((subC / 25) * 5)
+                    subA / 5,
+                    subB / 5,
+                    subC / 5
                 ],
                 radarBenchmark: [4, 4, 4]
             };

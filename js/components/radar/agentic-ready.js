@@ -99,14 +99,14 @@ document.addEventListener('alpine:init', () => {
                 bottleneckPillar, riskAreas,
                 nextTier, nextTierGap, prerequisitesNeeded,
                 eligibleTier, allAbove3, allAbove4,
-                minPillar
+                minPillar, chartTarget
             };
 
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'agenticRadarChart', radarLabels, radarValues, radarLabels.map(() => chartTarget), this.chartInstance,
-                        { title: 'Agentic Readiness by Pillar (target ' + chartTarget.toFixed(1) + ')' }
+                        { benchmarkLabel: 'Target ' + chartTarget.toFixed(1) }
                     );
                 }
             });
