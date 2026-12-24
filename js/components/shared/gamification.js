@@ -35,7 +35,9 @@ document.addEventListener('alpine:init', () => {
         { id: 'comeback',         name: 'Comeback Kid',      desc: 'Return after 7+ days away',                icon: 'fa-arrow-rotate-left', xp: 75, trigger: 'comeback', check: s => s.comebackTriggered },
     ];
 
-    const todayStr = () => new Date().toISOString().split('T')[0];
+    // The visitor's own calendar day. The UTC day changes in the middle of an evening or a night.
+    const dayKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const todayStr = () => dayKey(new Date());
     const practiceName = id => Object.hasOwn(window.TAB_LABELS || {}, id) ? window.TAB_LABELS[id] : 'this tool';
 
     // An action's feedback belongs to its current surface, independently of
@@ -217,6 +219,8 @@ document.addEventListener('alpine:init', () => {
                     this.streak++;
                     this.bestStreak = Math.max(this.bestStreak,this.streak);
                     if ([7,14,30].includes(this.streak)) this._checkAchievements('streak');
+                } else if (gap < 0) {
+                    // Saved under the UTC day by an earlier version, or before a flight west. Keep the streak.
                 } else if (gap >= 7) {
                     this.streak = 1;
                     if (!this.comebackTriggered) {
@@ -233,10 +237,12 @@ document.addEventListener('alpine:init', () => {
             }
             if (this.streak > this.bestStreak) this.bestStreak = this.streak;
             this.lastActiveDate = today;
+            this._save(); // A visit counts even when nothing else is recorded.
         },
 
         trackAction(actionType, ctx) {
             if (!this._initialized) this.init();
+            this._updateStreak(); // The page may have stayed open past midnight.
             ctx = ctx || {};
             const now = Date.now();
 
@@ -315,6 +321,8 @@ document.addEventListener('alpine:init', () => {
             this._checkAchievements(actionType,ctx.toolId);
             if (amount && this.session?.xpEarned >= 500) this._checkAchievements('xp-award');
 
+            const today = todayStr();
+            this.heatmap[today] = (this.heatmap[today] || 0) + 1;
             this.dirty = true;
             this._save();
         },
@@ -498,7 +506,7 @@ document.addEventListener('alpine:init', () => {
             for (let i = 89; i >= 0; i--) {
                 const d = new Date(now);
                 d.setDate(d.getDate() - i);
-                const key = d.toISOString().split('T')[0];
+                const key = dayKey(d);
                 days.push({ date: key, count: this.heatmap[key] || 0, day: d.getDay(), label: d.toLocaleDateString('en', { month: 'short', day: 'numeric' }) });
             }
             return days;
@@ -583,7 +591,7 @@ document.addEventListener('alpine:init', () => {
                 this.chartInstance = window.ChartHelpers.mount(canvas, {
                     type: 'radar',
                     data: {
-                        labels: isMobile ? ['Strategic','Technical','Battle','Knowledge'] : ['Strategic Vision','Technical Mastery','Battle Readiness','Knowledge Capital'],
+                        labels: isMobile ? ['Strategic','Technical','Battle','Knowledge'] : [['Strategic','Vision'],['Technical','Mastery'],['Battle','Readiness'],['Knowledge','Capital']],
                         datasets: [{
                             label: 'Competency',
                             data: [s.strategic, s.technical, s.battle, s.knowledge],

@@ -16,8 +16,10 @@ document.addEventListener('alpine:init', () => {
 
     function detectDevice() {
         const ua = navigator.userAgent;
-        if (/Mobi|Android/i.test(ua)) return 'mobile';
-        if (/Tablet|iPad/i.test(ua)) return 'tablet';
+        // Current iPads call themselves Macintosh. Android tablets leave out "Mobile".
+        if (/Tablet|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+            (/Android/i.test(ua) && !/Mobi/i.test(ua))) return 'tablet';
+        if (/Mobi/i.test(ua)) return 'mobile';
         return 'desktop';
     }
 
@@ -90,6 +92,7 @@ document.addEventListener('alpine:init', () => {
         browserBreakdown: [],
         dashboardLoaded: false,
         dashboardLoading: false,
+        loadFailed: false,
         refreshCount: 0,
 
         TOOL_LABELS,
@@ -179,6 +182,7 @@ document.addEventListener('alpine:init', () => {
         async fetchDashboard() {
             if (this.dashboardLoaded || this.dashboardLoading) return;
             this.dashboardLoading = true;
+            this.loadFailed = !Alpine.store('app')?.supabase;
 
             await Promise.all([
                 this._fetchSummary(),
@@ -189,7 +193,7 @@ document.addEventListener('alpine:init', () => {
                 this._fetchBrowserBreakdown(),
             ]);
 
-            this.dashboardLoaded = true;
+            this.dashboardLoaded = !this.loadFailed;
             this.dashboardLoading = false;
         },
 
@@ -197,8 +201,10 @@ document.addEventListener('alpine:init', () => {
             if (this.dashboardLoading) return;
             const sections = ['summary', 'toolPopularity', 'dailyTrend', 'hourlyDist', 'deviceBreakdown', 'browserBreakdown'];
             const before = sections.map(key => this[key]);
+            const hadData = this.dashboardLoaded;
             this.dashboardLoaded = false;
             await this.fetchDashboard();
+            if (hadData) this.dashboardLoaded = true; // Keep the last good numbers under the error.
             if (sections.some((key, i) => this[key] !== before[i])) this.refreshCount++;
         },
 
@@ -206,54 +212,63 @@ document.addEventListener('alpine:init', () => {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_stats_summary').select('*').single();
+                const { data, error } = await sb.from('visitor_stats_summary').select('*').single();
+                if (error) throw error;
                 if (data) this.summary = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchToolPopularity() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_tool_popularity').select('*');
-                if (data) this.toolPopularity = data;
-            } catch (_) {}
+                const { data, error } = await sb.from('visitor_tool_popularity').select('*');
+                if (error) throw error;
+                // Older rows also counted every return to the tool list.
+                if (data) this.toolPopularity = data.filter(tool => tool.tool_id !== 'dashboard');
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchDailyTrend() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_daily_trend').select('*');
+                const { data, error } = await sb.from('visitor_daily_trend').select('*');
+                if (error) throw error;
                 if (data) this.dailyTrend = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchHourlyDist() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_hourly_distribution').select('*');
-                if (data) this.hourlyDist = data;
-            } catch (_) {}
+                const { data, error } = await sb.from('visitor_hourly_distribution').select('*');
+                if (error) throw error;
+                // The database counts by UTC hour. Show the hours of the reader's own clock.
+                const shift = -Math.round(new Date().getTimezoneOffset() / 60);
+                if (data) this.hourlyDist = data.map(row => ({ ...row, hour: (Number(row.hour) + shift + 24) % 24 }));
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchDeviceBreakdown() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_device_breakdown').select('*');
+                const { data, error } = await sb.from('visitor_device_breakdown').select('*');
+                if (error) throw error;
                 if (data) this.deviceBreakdown = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchBrowserBreakdown() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_browser_breakdown').select('*');
+                const { data, error } = await sb.from('visitor_browser_breakdown').select('*');
+                if (error) throw error;
                 if (data) this.browserBreakdown = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         // ── Computed Helpers ───────────────────────────────────────────
@@ -285,8 +300,8 @@ document.addEventListener('alpine:init', () => {
 
         formatDay(dateStr) {
             if (!dateStr) return '';
-            const d = new Date(dateStr);
-            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const d = new Date(dateStr); // A bare date is midnight UTC, so print it in UTC too.
+            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
         },
 
         formatHour(h) {

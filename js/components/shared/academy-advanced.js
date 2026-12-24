@@ -671,7 +671,7 @@ document.addEventListener('alpine:init', () => {
             this.quizScores = scores;
             this.renderAnalyticsCharts();
             this.logActivity('quiz_complete');
-            try { Alpine.store('gamification')?.trackAction?.('Quiz completed'); } catch {}
+            try { Alpine.store('gamification')?.trackQuizComplete?.(pct); } catch {}
         },
 
         closeQuiz() {

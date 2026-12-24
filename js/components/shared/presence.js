@@ -27,8 +27,10 @@ document.addEventListener('alpine:init', () => {
 
     function detectDevice() {
         const ua = navigator.userAgent;
-        if (/Mobi|Android/i.test(ua)) return 'mobile';
-        if (/Tablet|iPad/i.test(ua)) return 'tablet';
+        // Current iPads call themselves Macintosh. Android tablets leave out "Mobile".
+        if (/Tablet|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+            (/Android/i.test(ua) && !/Mobi/i.test(ua))) return 'tablet';
+        if (/Mobi/i.test(ua)) return 'mobile';
         return 'desktop';
     }
 
@@ -59,6 +61,7 @@ document.addEventListener('alpine:init', () => {
         myStatus: 'online',
         onlineUsers: [],
         activityFeed: [],
+        loadFailed: false,
         liveStats: { online_count: 0, idle_count: 0, busy_count: 0, daily_unique: 0, most_popular_tool: null, avg_focus_mins: 0 },
 
         showPanel: false,
@@ -80,6 +83,8 @@ document.addEventListener('alpine:init', () => {
         _actionsCount: 0,
         _currentTool: null,
         _currentGroup: 'radar',
+        _choseIdle: false,
+        _left: false,
 
         STATUS_META,
         TOOL_LABELS,
@@ -118,6 +123,7 @@ document.addEventListener('alpine:init', () => {
         async _upsertSession(status) {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
+            this._left = false;
 
             const gam = Alpine.store('gamification');
             const payload = {
@@ -154,16 +160,33 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        async _goOffline() {
-            if (!this.sessionId) return;
-            const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
-            try {
-                await sb.from('presence_sessions')
-                    .update({ status: 'offline', last_heartbeat: new Date().toISOString() })
-                    .eq('id', this.sessionId);
-            } catch (_) {}
-            this._postFeedEvent('leave');
+        // The page is closing. Both requests must outlive it, so neither waits for the other.
+        _goOffline() {
+            const app = Alpine.store('app');
+            if (!this.sessionId || this._left || !app?.supabase) return;
+            this._left = true;
+            const send = (method, path, body) => {
+                try {
+                    fetch(app.supabaseUrl + '/rest/v1/' + path, {
+                        method,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': app.supabaseKey,
+                            'Authorization': 'Bearer ' + app.supabaseKey,
+                            'Prefer': 'return=minimal',
+                        },
+                        body: JSON.stringify(body),
+                        keepalive: true,
+                    }).catch(() => {});
+                } catch (_) {}
+            };
+            send('PATCH', 'presence_sessions?id=eq.' + this.sessionId,
+                { status: 'offline', last_heartbeat: new Date().toISOString() });
+            send('POST', 'presence_activity_feed', {
+                user_id: this.userId,
+                display_name: Alpine.store('gamification')?.displayName || 'Executive',
+                event_type: 'leave',
+            });
         },
 
         // ── Heartbeat ──────────────────────────────────────────────────
@@ -179,7 +202,7 @@ document.addEventListener('alpine:init', () => {
         _startIdleDetection() {
             this._idleResetHandler = () => {
                 this._lastActivity = Date.now();
-                if (this.myStatus === 'idle') {
+                if (this.myStatus === 'idle' && !this._choseIdle) {
                     this.myStatus = 'online';
                     this._upsertSession('online');
                 }
@@ -254,17 +277,18 @@ document.addEventListener('alpine:init', () => {
         // ── Fetchers ───────────────────────────────────────────────────
         async _fetchOnlineUsers() {
             const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
+            if (!sb) { this.loadFailed = true; return; }
             try {
                 const cutoff = new Date(Date.now() - STALE_THRESHOLD_MS).toISOString();
-                const { data } = await sb.from('presence_sessions')
+                const { data, error } = await sb.from('presence_sessions')
                     .select('*')
                     .neq('status', 'offline')
                     .gte('last_heartbeat', cutoff)
                     .order('xp', { ascending: false })
                     .limit(100);
+                this.loadFailed = !!error;
                 if (data) this.onlineUsers = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchActivityFeed() {
@@ -309,13 +333,14 @@ document.addEventListener('alpine:init', () => {
         _setupVisibilityHandlers() {
             this._visibilityHandler = () => {
                 if (document.hidden) {
+                    if (this._left) return; // Closing. Do not follow 'offline' with 'idle'.
                     if (this.myStatus === 'online') {
                         this.myStatus = 'idle';
                         this._upsertSession('idle');
                     }
                 } else {
                     this._lastActivity = Date.now();
-                    if (this.myStatus === 'idle') {
+                    if (this.myStatus === 'idle' && !this._choseIdle) {
                         this.myStatus = 'online';
                         this._upsertSession('online');
                     }
@@ -387,6 +412,7 @@ document.addEventListener('alpine:init', () => {
         setStatus(status) {
             if (!STATUS_META[status]) return;
             this.myStatus = status;
+            this._choseIdle = status === 'idle'; // A chosen status stays until the visitor changes it.
             this._upsertSession(status);
         },
 
