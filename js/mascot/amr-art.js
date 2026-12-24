@@ -19,7 +19,7 @@
     function register(atlas, names, cols = 4, file = 'amr-' + atlas) {
         names.forEach((frame, slot) => {
             const rows = names.length/cols;
-            frames.set(frame,{frame,atlas,url:new URL('assets/companion/'+file+'.webp?v=figure-4',document.baseURI).href,
+            frames.set(frame,{frame,atlas,url:new URL('assets/companion/'+file+'.webp?v=figure-5',document.baseURI).href,
                 file,index:slot,cols,size:cols*100+'% '+rows*100+'%',
                 position:slot%cols*100/(cols-1)+'% '+Math.floor(slot/cols)*100/(rows-1)+'%'});
         });

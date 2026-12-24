@@ -101,7 +101,7 @@ test('Only supported public companion URLs enter the separate presentation cache
 test('Amr\'s drawings work offline without caching reader queries or unrelated files',async()=>{
   const base='../assets/companion/'
   for (const path of ['motion/talk.webp','motion/copy-quote.webp','motion/stand.webp','tools/roi.webp']) {
-    const saved=new Response('saved'), drawing=base+path+'?v=figure-4'
+    const saved=new Response('saved'), drawing=base+path+'?v=figure-5'
     const w=worker(saved,new URL(drawing,root).href)
     assert.equal(w.request(base+path+'?session=private'),undefined)
     const reply=w.request(drawing,{mode:'cors'})
@@ -184,11 +184,11 @@ test('Book 2 restores missing interface files together without using legacy scri
   const waitUntil = job=>pending.push(job)
   handlers.install({waitUntil})
   await assert.rejects(pending.pop(),/Missing book download/)
-  assert.equal(stores.get('human-ai-interface-v37').size,0)
+  assert.equal(stores.get('human-ai-interface-v39').size,0)
   landing += '<a href="leading-human-ai-teams.pdf" download>Download PDF</a>'
   handlers.install({waitUntil})
   await Promise.all(pending)
-  const snapshot = stores.get('human-ai-interface-v37')
+  const snapshot = stores.get('human-ai-interface-v39')
   assert.ok(snapshot.has(root) && snapshot.has(root+'labs.js') && snapshot.has(root+'scene.js') && snapshot.has(root+'mentor.js'))
   const size = snapshot.size
   const read = file=>{
