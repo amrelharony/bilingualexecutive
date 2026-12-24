@@ -849,6 +849,8 @@ _imgTouchStart(e) {
 
 _imgTouchMove(e) {
     const iv = this.imageViewer;
+    // A finger that moves is not the first half of a double tap.
+    if (e.touches.length > 1 || Math.hypot(e.touches[0].clientX - iv.dragStartX, e.touches[0].clientY - iv.dragStartY) > 10) iv.lastTapTime = 0;
     if (e.touches.length === 2) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -1961,13 +1963,20 @@ _applyZoom() {
             })();
 
             // 1. VIP ACCESS CHECK
+            let storedVip = false;
+            try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
+            const cardUrl = new URL(location.href);
+            if (storedVip && cardUrl.searchParams.get('access') === 'vip_nfc_001') {
+                // The card opens the simulations again. A reload then keeps the page that is open.
+                cardUrl.searchParams.delete('access');
+                if (!cardUrl.hash && !cardUrl.searchParams.has('section')) cardUrl.searchParams.set('section', 'sims');
+                history.replaceState(history.state, '', cardUrl);
+            }
             const params = new URLSearchParams(window.location.search);
             const amrEntry = ['office','lab','bank','guide','amr'].find(key => params.get(key) === '1');
             const previewAmr = !!amrEntry && !location.hash && params.get('welcome') !== '1'
                 && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
-            let storedVip = false;
-            try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
 
             if (storedVip) {
                 this.isVipMode = true;
@@ -2007,7 +2016,8 @@ _applyZoom() {
             window.BookRoutes.install(this);
             this.showLanding = !previewAmr && !window.BookRoutes.valid(params.get('section')) &&
                 (window.isSeriesHome || window.safeStorage.get('app_entered') !== 'true');
-            if (previewAmr) window.safeStorage.set('app_entered', 'true');
+            if (!this.showLanding) window.safeStorage.set('app_entered', 'true');
+            else if (window.isSeriesHome) history.replaceState({ ...history.state, bookHome: true }, '');
             this.$nextTick(() => {
                 this._dismissPreloader();
                 if (!previewAmr) return;
@@ -2139,7 +2149,13 @@ if (Alpine.store('academy')) {
             if (challenger) {
                 try {
                     this.challengerData = JSON.parse(atob(challenger));
-                    this.currentTab = 'assessment';
+                    // Open the audit as a tool link does. A section or tool in the address is where
+                    // the visitor went next, and a reload stays there.
+                    if (!location.hash && !params.has('section')) {
+                        const auditUrl = new URL(location.href);
+                        auditUrl.hash = 'tool/assessment';
+                        history.replaceState(history.state, '', auditUrl);
+                    }
                 } catch (e) { console.error("URL Parameter Error", e); }
             }
 
@@ -2257,7 +2273,7 @@ this.$watch('talentSkills', () => {
                     this.syncToolLocation();
                     if (this.currentTab === 'assessment') return this.teamManager.joinByLink(teamCode);
                 });
-            } else if (!params.has('challenger') && !params.has('access')) {
+            } else if (this.isVipMode || urlCode !== 'vip_nfc_001') { // Otherwise activateVip() goes on from the open prompt.
                 if (!this.showLanding && !location.hash && !window.AmrQRScan?.read()) {
                     let saved;
                     try { saved = JSON.parse(sessionStorage.getItem('book_position')); } catch {}
@@ -2474,6 +2490,7 @@ window.addEventListener('theme-changed', () => {
                     this.showLanding = false;
                     this.viewMode = 'tools';
                     this.toolQuery = '';
+                    window.BookRoutes.move(this, window.BookRoutes.current(this), { replace: true });
                     this.showToolDirectory();
                     window._toast?.('This tool link is unavailable. Search for a tool by name.', 'warn');
                     return;
@@ -2573,6 +2590,8 @@ window.addEventListener('theme-changed', () => {
                 return;
             }
             this.clearToolLocation();
+            // The address opened the tool itself. Name the directory, so a reload stays here.
+            window.BookRoutes.move(this, window.BookRoutes.current(this), { replace: true });
             this.showToolDirectory();
         },
 
@@ -2659,7 +2678,12 @@ _ensureYouTubeAPI() {
             first.parentNode.insertBefore(tag, first);
         }
         setTimeout(() => reject(new Error('YouTube API load timeout')), 15000);
-    }).catch(err => { console.warn('[YT]', err.message); });
+    }).catch(err => {
+        console.warn('[YT]', err.message);
+        // Ask YouTube again when the next video is opened.
+        this._ytApiPromise = null;
+        document.getElementById('yt-api-script')?.remove();
+    });
     return this._ytApiPromise;
 },
 
@@ -2684,10 +2708,8 @@ async _initLandingPlayer() {
     this._landingPlayerLoading = true;
 
     await this._ensureYouTubeAPI();
-    if (!window.YT?.Player || !this.showLanding || !this.trailerOpen || !document.getElementById('youtube-player')) {
-        this._landingPlayerLoading = false;
-        return;
-    }
+    this._landingPlayerLoading = false;
+    if (!window.YT?.Player || !this.showLanding || !this.trailerOpen || !document.getElementById('youtube-player')) return;
 
     this.player = new YT.Player('youtube-player', {
         videoId: '8GvrODrkQ7M',
@@ -4050,6 +4072,7 @@ setPlayerVolume(newVolume) {
         if (volume === 0) {
             this.videoMuted = true;
         } else {
+            this.player.unMute?.();
             this.videoMuted = false;
             this.volumeBeforeMute = volume; // Remember volume when unmuting
         }
@@ -4242,16 +4265,21 @@ acShowControls() {
     window.safeStorage.set('app_entered', 'true');
     const entryUrl = new URL(location.href);
     if (window.isSeriesHome || entryUrl.searchParams.has('welcome')) {
-        window.isSeriesHome = false;
         if (!entryUrl.hash && !entryUrl.searchParams.has('section')) entryUrl.searchParams.set('section','ebook');
         entryUrl.searchParams.delete('welcome');
-        history.replaceState(history.state, '', entryUrl);
+        // Book 1 gets its own entry, so Back returns to the home page.
+        if (window.isSeriesHome) window.BookRoutes.destination({ bookSection: 'ebook' }, entryUrl);
+        else history.replaceState(history.state, '', entryUrl);
+        window.isSeriesHome = false;
     }
 
     if (this.player && this.player.destroy) {
         this.player.destroy();
         this.player = null;
     }
+    this.trailerOpen = false;
+    this._landingPlayerReady = false;
+    this.videoMuted = false;
     this.videoPlaying = false;
     this.videoCurrentTime = 0;
     this.videoDuration = 0;
@@ -4443,7 +4471,16 @@ acShowControls() {
                 else window.BookRoutes.selectTool(this,group,requested);
                 return;
             }
-            this.navigateToSection('sims');
+            // Take the used code out of the card link, so the page can be reloaded and shared.
+            const url = new URL(location.href);
+            const card = url.searchParams.has('access');
+            if (card) {
+                url.searchParams.delete('access');
+                history.replaceState(history.state, '', url);
+            }
+            if (this.showLanding) this.enterApp();
+            if (card && location.hash.startsWith('#tool/')) this.syncToolLocation();
+            else this.navigateToSection('sims', { replace: card });
         },
 
         showVipWelcomeBack() {

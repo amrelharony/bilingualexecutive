@@ -331,7 +331,7 @@
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/sim-repairs.css?v=1">
     <link rel="stylesheet" href="assets/audit-repairs.css?v=1">
     <link rel="stylesheet" media="print" onload="this.media='all';this.onload=null" href="assets/reader-repairs.css?v=ux36-1">
-    <link rel="stylesheet" href="assets/experience.css?v=ux36-3">
+    <link rel="stylesheet" href="assets/experience.css?v=print-1">
     <link rel="stylesheet" href="assets/series-art.css?v=9">
 </head>
 <body class="bg-dark text-textMain font-sans h-screen overflow-hidden flex flex-col md:flex-row selection:bg-primary selection:text-dark">
@@ -342,7 +342,7 @@
         const params=new URLSearchParams(location.search);
         // Keep existing bookmarks, Amr links and in-app Back entries in Book 1.
         window.isSeriesHome=!location.hash && !window.AmrQRScan?.read()
-            && (params.get('welcome')==='1' || (!history.state?.bookSection && !history.state?.bookLayer
+            && (params.get('welcome')==='1' || history.state?.bookHome || (!history.state?.bookSection && !history.state?.bookLayer
                 && !['section','access','team','team_code','challenger','amr','lab','guide','office','bank'].some(k=>params.has(k))));
         if(!window.isSeriesHome)return;
         const root=document.documentElement;
@@ -457,14 +457,14 @@
                         </div>
                         <div class="volume-links">
                             <button type="button" class="welcome-read" data-amr-say="Short on time? Start with this." @click="enterApp(); $nextTick(() => { $refs.bookRead.focus({preventScroll:true}); readBookPdf() })">21-page summary</button>
-                            <button type="button" class="welcome-start" @click="enterApp(); navigateToSection('academy'); openChapter(1)">Chapter 1</button>
+                            <button type="button" class="welcome-start" @click="enterApp(); navigateToSection('academy',{replace:true}); openChapter(1)">Chapter 1</button>
                             <button type="button" class="welcome-watch" data-amr-watch data-amr-say="Meet the book on video." aria-controls="welcome-trailer" :aria-expanded="trailerOpen" @click="toggleIntroduction()"
                                     x-text="trailerOpen ? 'Hide trailer' : 'Trailer'">Trailer</button>
-                            <button type="button" @click="enterApp(); navigateToSection('sims')">Sims</button>
+                            <button type="button" @click="enterApp(); navigateToSection('sims',{replace:true})">Sims</button>
                             <button type="button" aria-haspopup="dialog" class="welcome-search" @click="enterApp(); $nextTick(() => { document.querySelector('.finder-open')?.focus({preventScroll:true}); $dispatch('open-tool-finder',{free:true}) })">Free tools</button>
-                            <button type="button" @click="enterApp(); navigateToSection('academy')">Academy</button>
-                            <button type="button" @click="enterApp(); navigateToSection('radar')">Radar</button>
-                            <button type="button" @click="enterApp(); navigateToSection('forge')">Forge</button>
+                            <button type="button" @click="enterApp(); navigateToSection('academy',{replace:true})">Academy</button>
+                            <button type="button" @click="enterApp(); navigateToSection('radar',{replace:true})">Radar</button>
+                            <button type="button" @click="enterApp(); navigateToSection('forge',{replace:true})">Forge</button>
                         </div>
                         <div class="opening-actions" data-nosnippet><p role="status"></p><a href="assets/book_summary.pdf">Open summary PDF directly</a></div>
                     </article>
@@ -1694,14 +1694,6 @@
 
             </div>
         </div>
-
-<!-- Gap Analysis Banner -->
-        <template x-if="challengerData">
-            <div x-cloak class="absolute top-0 left-0 w-full bg-hotpink/10 border-b border-hotpink z-40 p-2 text-center backdrop-blur-md pt-safe">
-                <p class="font-mono text-hotpink text-xs md:text-sm font-bold truncate px-2"><i class="fa-solid fa-people-arrows mr-2"></i>GAP MODE: Comparing against <span x-text="challengerData?.title || 'Colleague'"></span></p>
-            </div>
-        </template>
-
 
 <!-- MAIN VIEW SWITCHER -->
         <div class="hidden" x-show="false">
@@ -3305,6 +3297,9 @@
              <!-- ASSESSMENT -->
             <template x-if="visitedTools.has('assessment')">
             <div x-show="currentTab === 'assessment'" x-amr-result="percentileResult || assessmentSubmitted" x-cloak class="radar-tool max-w-4xl mx-auto">
+
+                <!-- Gap Analysis Banner -->
+                <p x-show="challengerData" class="font-mono text-hotpink text-xs md:text-sm font-bold text-center bg-hotpink/10 border border-hotpink rounded-lg p-2 mb-4"><i class="fa-solid fa-people-arrows mr-2"></i>GAP MODE: Comparing against <span x-text="challengerData?.title || 'Colleague'"></span></p>
 
                                 <!-- TEAM COLLABORATION INTERFACE -->
                 <div class="mb-5 md:mb-8 border-b border-white/10 pb-5 md:pb-8">
