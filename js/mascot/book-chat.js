@@ -15,7 +15,7 @@
   var H = function (s) { return s; }; // answers are trusted HTML literals
   var KB = [
     // ── BOOK OVERVIEW ──
-    { keys: ['book', 'about', 'overview', 'what is', 'bilingual executive', 'summary', 'premise', 'thesis'], cat: 'overview', answer: H('<strong>The Bilingual Executive</strong> — <em>How to Build the Agile Bank and Survive the Fintech Tsunami</em>, by Amr Elharony. It\'s a field manual for bank and fintech leaders on closing the gap between <span class="highlight">Bankers</span> and <span class="highlight">Technologists</span>. Its core promise: you don\'t have to choose between <strong>Speed and Control</strong> — you can have both.') },
+    { keys: ['book', 'overview', 'bilingual executive', 'summary', 'premise', 'thesis'], cat: 'overview', answer: H('<strong>The Bilingual Executive</strong> — <em>How to Build the Agile Bank and Survive the Fintech Tsunami</em>, by Amr Elharony. It\'s a field manual for bank and fintech leaders on closing the gap between <span class="highlight">Bankers</span> and <span class="highlight">Technologists</span>. Its core promise: you don\'t have to choose between <strong>Speed and Control</strong> — you can have both.') },
     { keys: ['bilingual', 'translator', 'two languages', 'balance sheet', 'data schema', 'fluent', 'translation'], cat: 'concept', answer: H('A <strong>Bilingual Executive</strong> is a leader who can read a <span class="highlight">balance sheet and a data schema with equal fluency</span>. The book argues the future belongs to translators who bridge the two tribes — bankers who treat tech as a cost center, and engineers who treat regulation as a nuisance.') },
     { keys: ['digital lipstick', 'transformation theater', 'theater', 'fake', 'dress up', 'costumes'], cat: 'concept', answer: H('The book calls most bank transformations <span class="highlight">"Transformation Theater"</span> — shiny mobile apps ("digital lipstick") plastered over decaying legacy infrastructure. Banks adopt the <em>costumes</em> of the digital age without the <em>capability</em>.') },
     { keys: ['three truths', 'big ideas', 'key ideas', 'core ideas', 'main points'], cat: 'overview', answer: H('Three convictions run through the book: <strong>1)</strong> Data is not a byproduct — it is <span class="highlight">the product</span>. <strong>2)</strong> Agile is not morning stand-ups — it is a <span class="highlight">strategy of empiricism</span>. <strong>3)</strong> Risk is not managed by slowing down — it is managed by <span class="highlight">automated guardrails</span> that let you move fast.') },
@@ -69,7 +69,7 @@
     'data quality': ['data swamp'], 'governance': ['data governance'],
     'pilot': ['lighthouse'], 'project': ['project to product'],
     'leader': ['leadership'], 'leaders': ['leadership'],
-    'who should i read': ['audience'], 'what is it about': ['overview']
+    'who should i read': ['audience'], 'it about': ['overview'], 'about it': ['overview'], 'this about': ['overview'], 'book for': ['audience']
   };
 
   // ═══════════════════════════════════════════════════
@@ -78,6 +78,20 @@
   var _keyFreq = {};
   KB.forEach(function (e) { e.keys.forEach(function (k) { _keyFreq[k] = (_keyFreq[k] || 0) + 1; }); });
   var _maxFreq = Math.max.apply(null, [1].concat(Object.keys(_keyFreq).map(function (k) { return _keyFreq[k]; })));
+
+  // Words that shape a question without naming its subject.
+  var ASKING = /^(?:what|whats|who|whos|whom|why|how|when|where|which|is|are|was|were|be|am|do|does|did|can|could|should|would|will|the|an|this|that|these|those|it|its|and|or|of|in|on|at|to|for|from|with|by|as|if|my|me|we|us|our|you|your|there|about|tell|explain|please|[ai])$/;
+
+  // Whole words, plural allowed, so "chapter 1" is not found in "chapter 10".
+  function says(text, phrase) {
+    return new RegExp('\\b' + phrase + 's?\\b').test(text);
+  }
+  // A partial match starts a word, so "is" is not found in "risk".
+  function relates(key, w) {
+    if (ASKING.test(w)) return false;
+    if (w.length < 4) return (' ' + key + ' ').indexOf(' ' + w + ' ') >= 0;
+    return (' ' + key).indexOf(' ' + w) >= 0 || (key.length > 3 && w.indexOf(key) === 0);
+  }
 
   function scoreEntry(entry, words, ngrams, q) {
     var score = 0;
@@ -88,7 +102,7 @@
         var key = entry.keys[j];
         if (key === w) {
           score += 5 * (1 + Math.log(_maxFreq / (_keyFreq[key] || 1)));
-        } else if (key.length > 2 && (key.indexOf(w) >= 0 || w.indexOf(key) >= 0)) {
+        } else if (key.length > 2 && relates(key, w)) {
           score += 2;
         }
       }
@@ -103,10 +117,21 @@
     }
     for (var k2 = 0; k2 < entry.keys.length; k2++) {
       var key2 = entry.keys[k2];
-      if (key2.length > 2 && q.indexOf(key2) >= 0) score += 6;
+      if (key2.length > 2 && says(q, key2)) score += 6;
     }
-    if (entry.cat && q.indexOf(entry.cat) >= 0) score += 3;
+    if (entry.cat && says(q, entry.cat)) score += 3;
     return score;
+  }
+
+  function rank(q) {
+    var words = q.split(/\s+/).filter(function (w) { return w.length >= 2; });
+    var ngrams = words.slice();
+    for (var i = 0; i < words.length - 1; i++) ngrams.push(words[i] + ' ' + words[i + 1]);
+    for (var j = 0; j < words.length - 2; j++) ngrams.push(words[j] + ' ' + words[j + 1] + ' ' + words[j + 2]);
+
+    return KB.map(function (entry) { return { entry: entry, score: scoreEntry(entry, words, ngrams, q) }; })
+      .filter(function (s) { return s.score > 0; })
+      .sort(function (a, b) { return b.score - a.score; });
   }
 
   function matchQuery(query) {
@@ -115,15 +140,13 @@
     if (/^(who are you|what(?:s| is) your name|introduce yourself)$/.test(q)) {
       return { matches: [{ entry: { cat: 'overview', answer: 'I’m <strong>Amr</strong>, your illustrated companion to <em>The Bilingual Executive</em>. Ask me about a chapter, a framework, or how to use one of the book’s tools.' }, score: 20 }], confidence: 'high', topScore: 20 };
     }
-    var words = q.split(/\s+/).filter(function (w) { return w.length >= 2; });
-    var ngrams = words.slice();
-    for (var i = 0; i < words.length - 1; i++) ngrams.push(words[i] + ' ' + words[i + 1]);
-    for (var j = 0; j < words.length - 2; j++) ngrams.push(words[j] + ' ' + words[j + 1] + ' ' + words[j + 2]);
+    // "Who" or "why" can only support a subject the book covers. One loose word
+    // is enough when it is the whole subject, not inside a longer question.
+    var topic = q.split(/\s+/).filter(function (w) { return !ASKING.test(w); });
+    var subject = topic.length ? rank(topic.join(' '))[0] : null;
+    if (topic.length && (!subject || (topic.length > 1 && subject.score <= 2))) return { matches: [], confidence: 'low', topScore: 0 };
 
-    var scored = KB.map(function (entry) { return { entry: entry, score: scoreEntry(entry, words, ngrams, q) }; })
-      .filter(function (s) { return s.score > 0; })
-      .sort(function (a, b) { return b.score - a.score; });
-
+    var scored = rank(q);
     if (!scored.length || scored[0].score < 8) {
       return { matches: scored.slice(0, 1), confidence: 'low', topScore: scored[0] ? scored[0].score : 0 };
     }
@@ -412,6 +435,7 @@
     var tail = text.slice(-80);
     for (var len = 2; len <= 20; len++) {
       var pat = tail.slice(-len);
+      if (!/\p{L}/u.test(pat) || pat.indexOf('|') >= 0) continue; // 1,000,000,000,000 and table rows are not loops
       var count = 0;
       for (var i = tail.length - len; i >= 0; i -= len) {
         if (tail.slice(i, i + len) === pat) count++; else break;
@@ -425,6 +449,7 @@
     var tail = text.slice(-80);
     for (var len = 2; len <= 20; len++) {
       var pat = tail.slice(-len);
+      if (!/\p{L}/u.test(pat) || pat.indexOf('|') >= 0) continue; // 1,000,000,000,000 and table rows are not loops
       var count = 0;
       for (var i = tail.length - len; i >= 0; i -= len) {
         if (tail.slice(i, i + len) === pat) count++; else break;
