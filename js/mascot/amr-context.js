@@ -110,9 +110,9 @@
     holiday('ashura','Open a page of reflection','Ashura · Amr pauses over an open book.',
         'turn-page','0121331',({moon,t})=>moon(31,46-13*t));
     holiday('israMiraj','Follow the crescent','Isra and Mi’raj · Amr looks up to the night sky.',
-        'look-up-right','0123332',({moon,t,sparkle})=>{moon(162,49-22*t);sparkle(135,19,.75*t);});
+        'film:look-up-right','1456665',({moon,t,sparkle})=>{moon(162,49-22*t);sparkle(135,19,.75*t);});
     holiday('midShaban','Watch the full moon','Mid-Sha’ban · Amr watches the moon rise.',
-        'look-up-right','0112233',({moon,t})=>moon(162,68-45*t,true));
+        'film:look-up-right','1445566',({moon,t})=>moon(162,68-45*t,true));
     holiday('suezCanal','Trace the ship’s passage','Suez Canal Day · Amr follows a small ship through the canal.',
         'look-down-left','0123332',({place,shape,pen,t,rise})=>{
             place(27+12*t,192-5*rise,()=>{
@@ -166,7 +166,7 @@
     holiday('environment','Grow a greener world','World Environment Day · Amr shows a new seedling.',
         'film:seedling','1234578');
     holiday('peaceDay','Watch a dove rise','International Day of Peace · Amr watches a dove take flight.',
-        'look-up-right','0122332',({place,shape,oval,pen,t,rise})=>{
+        'film:look-up-right','1455665',({place,shape,oval,pen,t,rise})=>{
             place(153+8*t,83-50*t,()=>{
                 shape('M-22 2Q-5 4 5 -6Q11 -16 17 -7L24 -4L16 -1Q10 16 -9 8L-20 12Z',white);
                 place(-5,3,()=>shape('M0 0L-13 -21Q5 -19 11 -3',white),.6*rise);
@@ -175,7 +175,7 @@
         });
     holiday('teachersDay','Mark an important line','World Teachers’ Day · Amr highlights a lesson.',
         'highlight','0121213',({star,t})=>star(30,48-19*t));
-    add('holiday-festiveEvening','Watch the festive evening lights','look-up-right','0123322',
+    add('holiday-festiveEvening','Watch the festive evening lights','film:look-up-right','1456655',
         ({place,pen,t,rise})=>{
             for(const [x,y,color] of [[161,37,'#b4610f'],[33,59,teal]]){
                 place(x,y,()=>{
@@ -183,7 +183,7 @@
                 },.36*t,.4+.66*rise);
             }
         },{still:3});
-    add('holiday-eveningStar','Make a wish under a bright star','look-up-right','0112321',
+    add('holiday-eveningStar','Make a wish under a bright star','film:look-up-right','1445654',
         ({star,sparkle,t})=>{star(159,52-25*t);sparkle(178,62,.6);});
     add('holiday-flagWave','Wave the Egyptian flag','film:flag-wave','2364578',null,{still:4});
     add('holiday-giftBow','Straighten the golden ribbon','film:christmas-gift','1232348');
@@ -243,7 +243,7 @@
         },-.32*t),{still:3});
     add('weather-cloudShape','Spot a heart in the clouds','weather-cloud','0120233',
         ({cloud,heart,t})=>{cloud(157,57-24*t,1.1);if(t>.16)heart(157,55-24*t);});
-    add('weather-cloudDream','Watch a cloud drift past the sun','look-up-right','0123232',
+    add('weather-cloudDream','Watch a cloud drift past the sun','film:look-up-right','1456565',
         ({cloud,sun,t})=>{sun(157,35);cloud(153+10*t,51+30*t);});
     add('weather-sunPeek','Look out past the sunglasses','weather-clear','0123323',
         ({sun,cloud,t})=>{sun(27,41);cloud(25,48+44*t,.83);});
@@ -251,7 +251,7 @@
         ({place,pen,t,sparkle})=>place(133+33*t,16+12*t,()=>{
             pen('M-4 -1L-26 -7',gold,3);sparkle(0,0,.95);
         }));
-    add('weather-wish','Spot a constellation','look-up-right','0123322',
+    add('weather-wish','Spot a constellation','film:look-up-right','1456655',
         ({sparkle,pen,t})=>{
             pen('M145 44L166 27L178 61L149 78',blue,2);
             for(const [x,y] of [[145,44],[166,27],[178,61],[149,78]])sparkle(x,y,.41+.39*t);

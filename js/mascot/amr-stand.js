@@ -5,7 +5,7 @@
     'use strict';
     // Everything is measured on a 384 × 512 stage with the soles at 491.
     // [x, y, width, height] in the sheet, then the top left corner on stage.
-    const sheet='assets/companion/motion/stand.webp?v=figure-5';
+    const sheet='assets/companion/motion/stand.webp?v=figure-6';
     const parts={
         torso:[2,2,170,189,107.39,150.36],
         legs:[190,2,146,224,114.7,270.24],
@@ -14,25 +14,30 @@
         'front':[2,232,115,173,129,24], 'left-1':[121,232,114,173,133,24], 'left-2':[239,232,112,173,134,24],
         'left-3':[355,232,125,173,127,24], 'left-4':[484,232,128,173,127,24], 'right-1':[616,232,115,176,131,20],
         'right-2':[735,232,113,176,130,20], 'right-3':[852,232,126,175,123,22], 'right-4':[2,426,126,175,126,21],
-        'up-1':[132,426,115,172,130,24], 'up-2':[251,426,117,168,129,29], 'down-1':[372,426,113,173,130,24],
-        'down-2':[489,426,113,171,131,26], 'down-left-1':[606,426,115,174,121,22],
-        'down-left-2':[725,426,117,177,120,21], 'down-right-1':[846,426,111,174,131,22],
+        'up-1':[132,426,115,175,131,21], 'up-2':[251,426,115,173,132,23], 'down-1':[370,426,113,173,130,24],
+        'down-2':[487,426,113,171,131,26], 'down-left-1':[604,426,115,174,121,22],
+        'down-left-2':[723,426,117,177,120,21], 'down-right-1':[844,426,111,174,131,22],
         'down-right-2':[2,620,118,175,144,20], 'pleased':[124,620,114,173,131,23], 'grin':[242,620,114,179,132,17],
         'laugh':[360,620,112,173,121,23], 'worry':[476,620,116,171,120,25], 'surprise':[596,620,114,171,129,26],
         'curious':[714,620,120,179,115,19], 'brows':[838,620,113,180,125,17], 'weigh':[2,814,115,173,130,25],
         'proud':[121,814,113,173,126,23], 'content':[238,814,115,170,131,26],
-        'up-left-1':[357,814,118,170,138,26], 'up-left-2':[479,814,118,168,144,28],
-        'up-right-1':[601,814,121,169,122,28], 'up-right-2':[726,814,121,168,119,29]
+        'up-left-1':[357,814,114,168,127,29], 'up-left-2':[475,814,113,167,131,30],
+        'up-left-3':[592,814,117,168,131,29], 'up-left-4':[713,814,123,168,126,29],
+        'up-left-5':[840,814,127,168,123,29], 'up-right-1':[2,1008,114,165,128,31],
+        'up-right-2':[120,1008,115,166,126,31], 'up-right-3':[239,1008,118,166,125,30],
+        'up-right-4':[361,1008,123,166,124,30], 'up-right-5':[488,1008,127,166,120,30]
     };
     const neck=[191.5,187], hip=[192.2,299.7], crotch=336, knee=380, ankle=447, shoulder=[131,216], wrist=[125,303];
     // Pupils on each head that can blink, from its own corner.
     const pupils={
         front:[[40,76],[83,75]], 'left-1':[[33,78],[80,77]], 'left-2':[[16,77],[61,77]], 'left-3':[[16,72],[51,77]],
         'left-4':[[16,72],[50,75]], 'right-1':[[40,80],[86,79]], 'right-2':[[54,80],[97,79]], 'right-3':[[74,78],[112,74]],
-        'right-4':[[76,79],[113,74]], 'up-1':[[39,66],[83,65]], 'up-2':[[40,55],[84,53]], pleased:[[39,75],[84,74]],
+        'right-4':[[76,79],[113,74]], 'up-1':[[38,68],[84,68]], 'up-2':[[37,64],[82,64]], pleased:[[39,75],[84,74]],
         grin:[[36,80],[81,79]], worry:[[43,80],[86,71]], surprise:[[40,75],[82,74]], curious:[[41,91],[86,82]],
         brows:[[39,81],[83,78]], weigh:[[39,69],[81,68]], proud:[[37,68],[81,67]],
-        'up-left-1':[[27,63],[69,74]], 'up-left-2':[[28,61],[70,68]], 'up-right-1':[[63,71],[101,63]], 'up-right-2':[[61,69],[100,60]]
+        'up-left-1':[[31,68],[73,69]], 'up-left-2':[[18,66],[60,68]], 'up-left-3':[[17,67],[57,70]], 'up-left-4':[[19,63],[55,67]],
+        'up-left-5':[[20,57],[57,62]], 'up-right-1':[[37,69],[81,67]], 'up-right-2':[[53,67],[92,64]], 'up-right-3':[[62,68],[98,63]],
+        'up-right-4':[[67,67],[102,60]], 'up-right-5':[[70,62],[103,54]]
     };
     const clamp=(n,low=-1,high=1)=>Math.min(high,Math.max(low,n));
     // One hump that starts and ends at rest.
@@ -121,6 +126,9 @@
         const now=+(s.head || '').slice(-1) || 0;
         const step=(value,own,...edges)=>edges.filter((edge,i)=>value>edge-(own && now>i+1 ? .07 : 0)).length+1;
         const side=headX<0 ? 'left' : 'right', turn=Math.abs(headX), bow=Math.abs(headY), high=headY<0 ? 'up' : 'down';
+        // Overhead he turns through five drawings a side, so nothing jumps.
+        const over=way==='up' && aside==='-'+side;
+        if (high==='up' && bow>.34 && turn>(over ? .06 : .1)) return 'up-'+side+'-'+step(turn,over,.24,.4,.58,.78);
         if (bow>.34 && turn>.3) return high+'-'+side+'-'+step(Math.max(turn,bow),way===high && aside==='-'+side,.66);
         if (turn>.3 && turn>=bow*.8) return side+'-'+step(turn,way===side && !aside,.3,.56,.8);
         if (bow>.3) return high+'-'+step(bow,way===high && !aside,.7);
@@ -232,7 +240,7 @@
         const head=still ? (s.look || s.home) && headFor(s,x,y,s.headX,s.headY) || 'front' : headFor(s,x,y,headX,headY) || (nod>.5 ? 'down-1' : feeling || 'front');
         if (head!==(s.head || 'front')) {
             const stem=name=>name.replace(/-\d$/,'');
-            const next=stem(head)===stem(s.head || 'front') || /-1$/.test(head) || head==='front';
+            const next=stem(head)===stem(s.head || 'front') || /-1$/.test(head) || head==='front' || /^up/.test(head) && /^up/.test(s.head);
             // A picture that stays still shows where he looks at once.
             if (!still) s.turn={from:s.head || 'front',at:life,length:next ? .085 : .14};
             // People blink as they look far away or change their expression.

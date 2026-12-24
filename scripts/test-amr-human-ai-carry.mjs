@@ -68,9 +68,24 @@ test('Let go, Amr falls, finds his feet, walks back to his corner and straighten
   assert.equal(f.poses.at(-1), 'fall')
   assert.ok(f.send('click', 625, 420).prevented, 'a drop is not a tap')
   f.advance(9000)
-  assert.deepEqual(f.seen().slice(-6), ['fall', 'touch-down', 'set-off-right', 'halt-right', 'lapels', ''])
+  assert.deepEqual(f.seen().slice(-7), ['fall', 'fall-end', 'touch-down', 'set-off-right', 'halt-right', 'lapels', ''])
   assert.equal(f.button.style.translate, '')
   assert.ok(!('carried' in f.button.dataset))
+})
+
+test('He is surprised once, then hangs quietly, and only reaches for the floor from higher up', t => {
+  const f = stage(t)
+  f.send('pointerdown', 1225, 720); f.advance(40)
+  f.send('pointermove', 1225, 690); f.advance(40)
+  f.send('pointermove', 1225, 660)
+  assert.equal(f.poses.at(-1), 'lifted')
+  f.advance(40); f.send('pointermove', 1195, 660)
+  assert.equal(f.poses.at(-1), 'drag-left')
+  f.advance(40); f.send('pointermove', 1195, 690)
+  assert.equal(f.poses.at(-1), 'held')
+  f.send('pointerup', 1195, 690)
+  f.advance(9000)
+  assert.ok(f.seen().includes('fall') && !f.seen().includes('fall-end'))
 })
 
 test('A tap stays a tap, and a quick flick is held from the first touch', t => {

@@ -48,7 +48,7 @@ test('book gallery uses complete native clips and checks seasonal eligibility ag
     const {w}=stage();
     const gallery=w.AmrGallery;
     const all=gallery.list();
-    assert.equal(all.length,175);
+    assert.equal(all.length,176);
     for(const id of ['wave-back','high-five-together','friendly-pat','shoe-hop','pickup-wave','pickup-book']) {
         assert.ok(all.find(scene=>scene.id===id)?.tip,id+' has gesture instructions');
     }

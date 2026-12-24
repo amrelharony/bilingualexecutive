@@ -149,6 +149,7 @@
             'notice-up-left': 'Look up and left',
             'notice-up': 'Look up',
             'notice-up-right': 'Look up and right',
+            'watch-overhead': 'Watch something pass overhead',
             'notice-left': 'Look left',
             'notice-center': 'Look back at the reader',
             'notice-right': 'Look right',

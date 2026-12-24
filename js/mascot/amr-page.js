@@ -537,14 +537,20 @@
         companion.dataset.dragging = 'glide';
         glide = {x, y, origin};
         gesturePose('fall');
+        let reaching = false;
         function step(now) {
             const t = duration ? clamp((now - start) / duration, 0, 1) : 1;
             glide.y = y + height * t * t;
             place(x, glide.y, bounds);
+            // From higher up there is time to reach for the floor.
+            if (!reaching && duration > 300 && duration * (1 - t) < 130) {
+                reaching = true;
+                gesturePose('fall-end');
+            }
             if (t < 1) { glide.frame = requestAnimationFrame(step); return; }
             companion.dataset.dragging = 'walk';
             gesturePose('touch-down');
-            glide.timer = setTimeout(next, 330);
+            glide.timer = setTimeout(next, 420);
         }
         glide.frame = requestAnimationFrame(step);
     }
@@ -687,6 +693,8 @@
             lastX: e.clientX, lastY: e.clientY, lastAt: e.timeStamp, vx: 0, vy: 0, moved: false, held: false };
         drag.contact = {head:py >= 0 && py < .34, side:px < .5 ? 'left' : 'right',
             pose:!tool && (window.AmrInteractions?.hasContinuation?.(sprite.dataset.pose) || localSource === 'invitation' || window.AmrArt?.playing?.(sprite)) ? sprite.dataset.pose : ''};
+        // Whatever happens next, he may be picked up.
+        if (animated()) window.AmrArt?.warm?.('lifted');
         if (hold) {
             const response = own && window.AmrActions?.holds?.[hold];
             if (own) window.AmrArt?.warm?.(response?.ready || hold);
@@ -723,8 +731,7 @@
             drag.moved = true; drag.startMove = e.timeStamp;
             window.AmrInteractions?.record?.('carried');
             if (playful()) {
-                window.AmrArt?.warm?.(move('fall',.35));
-                window.AmrArt?.warm?.(move('land',.27));
+                for (const pose of ['drag-left','drag-right','fall','fly-left','land']) window.AmrArt?.warm?.(pose);
             }
             companion.dataset.dragging = 'true'; note.hidden = true; gesturePose(animated() && !important() && !ambient.startsWith('tool-') ? 'lifted' : '');
         }
@@ -739,7 +746,7 @@
             const fast = Math.hypot(drag.vx, drag.vy) > 1.1;
             const horizontal = Math.abs(stepX) > Math.abs(stepY) * .55;
             const physical = move(horizontal && (fast || e.timeStamp - drag.startMove > 90)
-                ? (fast ? 'swing-' : 'drag-') + direction : 'lifted',Math.hypot(drag.vx,drag.vy)/3);
+                ? (fast ? 'swing-' : 'drag-') + direction : /swing|drag|dangle|held/.test(local) ? 'held' : 'lifted',Math.hypot(drag.vx,drag.vy)/3);
             if (playful()) {
                 if (physical !== local) gesturePose(physical);
                 companion.style.setProperty('--amr-pull', clamp(-drag.vx * 2, -4, 4).toFixed(2) + 'deg');
