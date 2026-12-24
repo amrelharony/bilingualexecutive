@@ -419,7 +419,7 @@
     }
 
     .btn-secondary[aria-pressed="true"],
-    .btn-tab[aria-selected="true"],
+    .btn-tab[aria-pressed="true"],
     .btn-tab.is-active {
       background: var(--primary);
       color: var(--on-primary);
@@ -1100,7 +1100,7 @@
         </div>
 
         <div class="matrix-layout">
-          <div class="behavior-list" role="listbox" aria-label="Proposed system behaviours">
+          <div class="behavior-list" role="group" aria-label="Proposed system behaviours">
             <button type="button" id="beh-btn-0" class="behavior-btn is-active" onclick="selectBehavior(0)">
               <span class="behavior-btn-top">
                 <span class="behavior-name">01 · Select among approved investigative lookups</span>
@@ -1247,8 +1247,8 @@
             <p class="figure-card-subtitle">Test why a two-word heading misled the planner—and how rewriting the export solved Nadia’s copying burden</p>
           </div>
           <div class="control-row">
-            <button type="button" id="exp-btn-a" class="btn btn-secondary btn-tab is-active" aria-selected="true" onclick="setExportVersion('a')">Version A: Original Heading</button>
-            <button type="button" id="exp-btn-b" class="btn btn-secondary btn-tab" aria-selected="false" onclick="setExportVersion('b')">Version B: Revised Export</button>
+            <button type="button" id="exp-btn-a" class="btn btn-secondary btn-tab is-active" aria-pressed="true" onclick="setExportVersion('a')">Version A: Original Heading</button>
+            <button type="button" id="exp-btn-b" class="btn btn-secondary btn-tab" aria-pressed="false" onclick="setExportVersion('b')">Version B: Revised Export</button>
             <button type="button" id="exp-cover-btn" class="btn btn-secondary" aria-pressed="false" onclick="toggleCoverPreview()">Cover Lower Body (Inbox Preview)</button>
           </div>
         </div>
@@ -1850,11 +1850,11 @@
 
       if (btnA) {
         btnA.classList.toggle('is-active', ver === 'a');
-        btnA.setAttribute('aria-selected', ver === 'a' ? 'true' : 'false');
+        btnA.setAttribute('aria-pressed', ver === 'a' ? 'true' : 'false');
       }
       if (btnB) {
         btnB.classList.toggle('is-active', ver === 'b');
-        btnB.setAttribute('aria-selected', ver === 'b' ? 'true' : 'false');
+        btnB.setAttribute('aria-pressed', ver === 'b' ? 'true' : 'false');
       }
       if (coverBtn) {
         coverBtn.setAttribute('aria-pressed', appState.exportCovered ? 'true' : 'false');
