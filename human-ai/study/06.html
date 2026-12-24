@@ -1995,7 +1995,9 @@
         ledgerText = `Definite No-Effect (closed)`;
         bannerClass = `sim-status-banner status-confirmed`;
         bannerTitle = `Authoritative Result: Definite No-Effect`;
-        bannerDesc = `The service confirmed no hold was created and no later creation under this call is possible. Only now may the operator retry with unchanged parameters or make a new authorised decision.`;
+        bannerDesc = cedarState.withdrawn
+          ? `The service confirmed no hold was created and no later creation under this call is possible. Authority was withdrawn, so nothing may be retried until the operator authorises a request again.`
+          : `The service confirmed no hold was created and no later creation under this call is possible. Only now may the operator retry with unchanged parameters or make a new authorised decision.`;
       } else if (p === 'withdrawn_before') {
         screenText = `Withdrawn before dispatch`;
         ledgerText = `Never called`;
@@ -2015,6 +2017,12 @@
         bannerTitle = `Fallback Bench Blocked by Boundary Rule`;
         if (p === 'confirmed') {
           bannerDesc = `A second hold violates Cedar's one-hold limit because Bench B-02 is already held. Cancel the active hold first if a different bench is needed.`;
+        } else if (p === 'noeffect') {
+          if (!cedarState.withdrawn) bannerClass = `sim-status-banner status-pending`;
+          bannerTitle = `Fallback Bench Needs a New Authorised Decision`;
+          bannerDesc = cedarState.withdrawn
+            ? `INT-CEDAR-0419 is settled with no hold, but authority was withdrawn. Bench B-03 has to wait until the operator authorises a request again.`
+            : `INT-CEDAR-0419 is settled with no hold, so another bench is possible. The operator has to authorise Bench B-03 as a new request.`;
         } else {
           bannerDesc = `No new intent or fallback bench is permitted while INT-CEDAR-0419 is unresolved—otherwise the technician risks arriving to find Bench B-02 still occupied by the original request.`;
         }

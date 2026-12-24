@@ -1414,7 +1414,7 @@
               </div>
               <div class="slider-number-row">
                 <input type="range" id="slider-protected" min="60" max="360" step="10" value="210" oninput="syncProtectedFromSlider(this.value)">
-                <input type="number" id="input-protected" min="60" max="360" step="10" value="210" oninput="syncProtectedFromNumber(this.value)">
+                <input type="number" id="input-protected" min="60" max="360" step="10" value="210" oninput="syncProtectedFromNumber(this.value)" onchange="syncInputsToState()">
               </div>
             </div>
 
@@ -1425,7 +1425,7 @@
               </div>
               <div class="slider-number-row">
                 <input type="range" id="slider-reserve" min="0" max="90" step="5" value="30" oninput="syncReserveFromSlider(this.value)">
-                <input type="number" id="input-reserve" min="0" max="90" step="5" value="30" oninput="syncReserveFromNumber(this.value)">
+                <input type="number" id="input-reserve" min="0" max="90" step="5" value="30" oninput="syncReserveFromNumber(this.value)" onchange="syncInputsToState()">
               </div>
             </div>
 
@@ -1436,7 +1436,7 @@
               </div>
               <div class="slider-number-row">
                 <input type="range" id="slider-known" min="0" max="20" step="1" value="8" oninput="syncKnownFromSlider(this.value)">
-                <input type="number" id="input-known" min="0" max="20" step="1" value="8" oninput="syncKnownFromNumber(this.value)">
+                <input type="number" id="input-known" min="0" max="20" step="1" value="8" oninput="syncKnownFromNumber(this.value)" onchange="syncInputsToState()">
               </div>
             </div>
 
@@ -1447,7 +1447,7 @@
               </div>
               <div class="slider-number-row">
                 <input type="range" id="slider-ambig" min="0" max="12" step="1" value="4" oninput="syncAmbigFromSlider(this.value)">
-                <input type="number" id="input-ambig" min="0" max="12" step="1" value="4" oninput="syncAmbigFromNumber(this.value)">
+                <input type="number" id="input-ambig" min="0" max="12" step="1" value="4" oninput="syncAmbigFromNumber(this.value)" onchange="syncInputsToState()">
               </div>
             </div>
 
@@ -1458,7 +1458,7 @@
               </div>
               <div class="slider-number-row">
                 <input type="range" id="slider-returns" min="0" max="10" step="1" value="2" oninput="syncReturnsFromSlider(this.value)">
-                <input type="number" id="input-returns" min="0" max="10" step="1" value="2" oninput="syncReturnsFromNumber(this.value)">
+                <input type="number" id="input-returns" min="0" max="10" step="1" value="2" oninput="syncReturnsFromNumber(this.value)" onchange="syncInputsToState()">
               </div>
             </div>
           </div>

@@ -1870,7 +1870,7 @@
         sum.textContent = `Impossible exit count: exits (${totalExits}) exceed opening + arrivals (${totalSupply}). Check if returns were counted as separate completions.`;
       } else {
         const delta = closing - appState.fcOpening;
-        const deltaTxt = delta > 0 ? `Queue grew by +${delta}` : (delta < 0 ? `Queue shrank by ${delta}` : `Queue stayed flat`);
+        const deltaTxt = delta > 0 ? `Queue grew by +${delta}` : (delta < 0 ? `Queue shrank by ${-delta}` : `Queue stayed flat`);
         box.style.borderLeftColor = delta > 0 ? `var(--warning)` : `var(--positive)`;
         sum.textContent = `Reconciled Closing Stock: ${closing} items (${deltaTxt})`;
       }
