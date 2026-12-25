@@ -80,7 +80,9 @@ test('Chapters are found by number, in figures or in words',()=>{
   for (let n=1;n<=13;n++) for (const query of ['chapter '+n,'Ch. '+n,'What does chapter '+n+' say?',String(n)])
     assert.deepEqual(chapterRows(query),[n],query)
   for (const [query,ids] of [['chapter eight',[8]],['the eighth chapter',[8]],['11th chapter',[11]],['last chapter',[13]],['chapters 2 and 3',[2,3]],
-    ['chapters 2-4',[2,3,4]],['chapters 2, 3 & 5',[2,3,5]],['compare chapter 2 with chapter 5',[2,5]],['chapter 99',[]]])
+    ['chapters 2-4',[2,3,4]],['chapters 2, 3 & 5',[2,3,5]],['compare chapter 2 with chapter 5',[2,5]],['chapter 99',[]],
+    ['chapters 1 through 4',[1,2,3,4]],['first three chapters',[1,2,3]],['last two chapters',[12,13]],['chapter no. 8',[8]],['chapter number eight',[8]],
+    ['go to 8',[8]],['الفصل 8',[8]],['الفصل ٨',[8]]])
     assert.deepEqual(chapterRows(query),ids,query)
   assert.equal(first('Chapter 6 permissions').chapter,6)
   assert.ok(find('chapter 6 permissions').rows.every(row=>row.chapter===6))
@@ -90,22 +92,24 @@ test('Chapters are found by number, in figures or in words',()=>{
 
 test('A question finds the topic in the words the reader uses',()=>{
   for (const [query,n] of [['prioritise',7],['prioritize',7],['priority',7],['coordinate',7],['delegating',5],['autonomous',6],['enforcement',6],
-    ['boundary',6],['failure',11],['How do I improve review capacity?',8],['إيه هي capacity',8],['backlog',7],['Who can challenge the result?',4]])
+    ['boundary',6],['failure',11],['How do I improve review capacity?',8],['إيه هي capacity',8],['backlog',7],['Who can challenge the result?',4],['judgement',8],['judgment',8],['evals',9]])
     assert.equal(first(query)?.chapter,n,query)
   assert.deepEqual(chapterRows('prompt injection'),[9,10],'the printed index names the chapters')
   assert.deepEqual(find('what does FACTS stand for').rows.filter(row=>row.index)[0].label,'FACTS · Glossary')
   for (const [a,b] of [['priority','prioritisation'],['delegate','delegation'],['autonomous','autonomy'],['planning','plans'],['agreed','agreement'],['capability','capable']])
     assert.equal(stem(a),stem(b),a+' '+b)
-  for (const [a,b] of [['art','article'],['process','processor'],['case','cause'],['risk','rise']]) assert.notEqual(stem(a),stem(b),a+' '+b)
+  assert.equal(first('regulation').href,'?extra=27')
+  for (const [a,b] of [['party','part'],['mission','miss'],['offer','off'],['meeting','meet'],['story','stored'],['art','article'],['process','processor'],['case','cause'],['risk','rise']]) assert.notEqual(stem(a),stem(b),a+' '+b)
 })
 
 test('Short words match whole, and nothing is offered for a subject the book does not have',()=>{
-  for (const query of ['What is the capital of France?','weather','مراجعة','art','rev'])
+  for (const query of ['What is the capital of France?','weather','مراجعة','art','rev','party','third-party','mission','page 40'])
     assert.deepEqual(find(query).rows,[],query)
   const near = find('protect reviewer judgment from spreadsheets')
   assert.equal(near.close,true)
   assert.ok(near.rows.length && near.rows.length<=8)
   assert.ok(find('capacity').rows.filter(row=>row.index).length<=8)
+  assert.deepEqual(find('delivery metrics').rows.map(row=>row.href),['?extra=27'],'the page a section is on is not its name')
   const typed = searchBook('rev',rows,true)
   assert.ok(typed.partial && typed.rows.some(row=>row.chapter===8),'the last word is still being typed')
 })
@@ -118,6 +122,9 @@ test('Sections of the open page come first, once',async()=>{
   assert.equal(found.rows.filter(row=>row.href.endsWith('#ch08-s9')).length,1)
   assert.ok(searchBook('capacity',open).rows.filter(row=>row.section).length<=4)
   for (const query of ['chapter 8','']) assert.ok(searchBook(query,open).rows.every(row=>!row.section),query)
+  const near = searchBook('capacity spreadsheet',open)
+  assert.equal(near.close,true)
+  assert.equal(new Set(near.rows.map(row=>row.href.split('#')[1] || row.href)).size,near.rows.length,'a section is offered once')
   const glossary = Array.from((await opened({page:'extras/25.html',extra:{id:'25',title:'Glossary'}})).all())
   assert.deepEqual(searchBook('near miss',glossary).rows.map(row=>row.href),['#near-miss'])
 })

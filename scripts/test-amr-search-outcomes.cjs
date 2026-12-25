@@ -86,7 +86,9 @@ test('a partial match is offered as the closest one, never as an answer', () => 
 
 test('chapters asked for by number are the ones listed', () => {
     for (const [query, ids] of [['chapters 2 and 3', [2, 3]], ['chapters 2, 3 & 5', [2, 3, 5]], ['chapters 2-4', [2, 3, 4]], ['chapters 2 to 4', [2, 3, 4]],
-        ['compare chapter 2 with chapter 5', [2, 5]], ['first chapter', [1]], ['the 5th chapter', [5]], ['last chapter', [10]], ['chapter 99', []]]) {
+        ['compare chapter 2 with chapter 5', [2, 5]], ['first chapter', [1]], ['the 5th chapter', [5]], ['last chapter', [10]], ['chapter 99', []],
+        ['chapters 1 through 4', [1, 2, 3, 4]], ['first three chapters', [1, 2, 3]], ['last two chapters', [9, 10]], ['chapter no. 8', [8]],
+        ['chapter number eight', [8]], ['الفصل ٨', [8]], ['work through chapter 3', [3]]]) {
         const found = find(query);
         assert.deepEqual([found.chapters, found.tools, Boolean(found.note)], [ids, [], ids.length === 1], query);
     }
@@ -103,6 +105,16 @@ test('small words, plurals and marks do not change what is found', () => {
     for (const query of ['Summarize the book', 'summarise the book']) assert.match(find(query).note, /^The Bilingual Executive/, query);
     assert.match(find('Explore a framework').note, /main frameworks/);
     for (const query of ['Who are you?', 'What’s your name?', 'Introduce yourself']) assert.match(find(query).note, /^I’m Amr/, query);
+});
+
+test('a joined name is found in two words, and a lettered tool among its few', () => {
+    for (const [query, label] of [['light house', 'Lighthouse'], ['road map', 'Scale Roadmap'], ['fin ops', 'FinOps Audit']])
+        assert.equal(find(query).tools[0], label, query);
+    for (const query of ['tool c', 'book tool c']) {
+        const {tools} = find(query);
+        assert.ok(tools.length < 10 && /^Tool C/.test(tools[0]), query + ' lists ' + tools.length);
+    }
+    assert.ok(find('tool e').tools.length < 10);
 });
 
 test('a note is listed with the chapters it names', () => {
@@ -122,6 +134,29 @@ test('the chapter shown for a tool is the one its shelf in the toolkit has', () 
         }
     }
     assert.equal(env.shelf('no-such-tool'), 0);
+});
+
+test('a lesson opened from the chat keeps the page the reader came from', () => {
+    const open = (state, hash = '') => {
+        const calls = [], clicks = [];
+        const env = {appShell:{}, chatEntry:null, location:{hash}, readable:() => true, setTimeout() {}, requestAnimationFrame:run => run(),
+            history:{state:{bookSection:'radar'}, pushState:() => calls.push('keep')}, panel:{close:() => calls.push('close')},
+            window:{addEventListener:(type, run) => clicks.push([type, run]), removeEventListener() {}},
+            view:{...state, navigateToSection:name => calls.push(name), openChapter:id => calls.push(id)}};
+        runInNewContext(section('  const lessonShown =', '  // The lesson is drawn a moment') + section('  // Closing chat goes back over', '\n  }\n') +
+            '\n  }\nfunction focusLesson(_, id) { focused = id; }\nvar focused; openLesson(view, {id:2}); this.at = focused;', env);
+        assert.equal(env.at, 2, 'focus goes to the lesson');
+        return {calls, clicks};
+    };
+    assert.deepEqual(open({viewMode:'academy', activeChapterId:1}).calls, [2, 'close'], 'Back returns to lesson 1');
+    assert.deepEqual(open({viewMode:'academy', activeChapterId:2}).calls, ['close'], 'it is open already');
+    assert.deepEqual(open({viewMode:'ebook', activeChapterId:null}).calls, ['academy', 2, 'close']);
+    const tool = open({viewMode:'tools', activeChapterId:2}, '#tool/dataswamp');
+    assert.deepEqual(tool.calls, ['keep', 'academy', 2, 'close'], 'Back returns to the tool');
+    const [[type, repeat]] = tool.clicks, stopped = [];
+    const click = detail => repeat({detail, preventDefault:() => stopped.push(detail), stopImmediatePropagation() {}});
+    [0, 1, 2].forEach(click);
+    assert.deepEqual([type, stopped], ['click', [2]], 'the second half of a double click presses nothing');
 });
 
 // The list of results, on a page made of plain objects.

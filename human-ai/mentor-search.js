@@ -8,12 +8,15 @@ const filler = /^(?:a|an|the|and|or|of|on|in|to|for|from|with|by|at|as|is|are|wa
 // One form for the ways the book and a reader may write a word:
 // prioritise, prioritizing and priority; delegate and delegation. Each ending
 // comes with the letters that must be left in front of it.
-const endings = [[/(?:it)?i[sz](?:e[drs]?|ing|ation)$/,4], [/at(?:ed?|ing|ion|or)$/,4], [/ement$/,4], [/ity$/,4],
-  [/ous(?:ly)?$/,4], [/ing$/,3], [/ion$/,4], [/e[dr]$/,3], [/[ey]$/,4]]
+const endings = [[/(?:it)?i[sz](?:e[drs]?|ing|ation)$/,4], [/at(?:ed?|ing|ion|or|ory)$/,4], [/ement$/,4], [/ity$/,4],
+  [/ous(?:ly)?$/,4], [/ing$/,3], [/ion$/,5], [/e[dr]$/,3], [/e$/,4], [/y$/,5]]
 export function stem(word) {
   if (word.length<4 || /[^a-z]/.test(word)) return word
   if (/^fail(?:ures?|s|ed|ing)?$/.test(word)) return 'fail'
-  const one = word.replace(/ies$/,'y').replace(/([^isu])s$/,'$1').replace(/bility$/,'ble')
+  if (/^evals?$/.test(word)) return 'evalu'
+  // These only look like a shorter word with an ending.
+  if (/^(?:meeting|offer|letter)s?$/.test(word)) return word.replace(/s$/,'')
+  const one = word.replace(/dgement/,'dgment').replace(/ies$/,'y').replace(/([^isu])s$/,'$1').replace(/bility$/,'ble')
   const [ending] = endings.find(([ending,left])=>ending.test(one) && one.replace(ending,'').length>=left) || []
   return ending ? one.replace(ending,'').replace(/([bdgmnprt])\1$/,'$1') : one
 }
@@ -25,11 +28,25 @@ const place = new RegExp('(?:^| )((?:\\d{1,2})(?=st |nd |rd |th )|'+ordinals.joi
 const named = new RegExp('(?:^| )(?:chapters(?: (?:and |or |to )?'+number+')+|ch(?:apter)?s? ?'+number+'(?: (?:and|or|to|vs|with) (?:ch(?:apter)? ?)?'+number+')*)','g')
 const value = word => Number(word) || numbers.indexOf(word)+1
 
+// One way to write a chapter number: “chapters 2-4”, “chapter no. 8”, “الفصل ٨” and
+// “first three chapters” become “chapters 2 to 4”, “chapter 8”, “chapter 8” and “chapters 1 to 3”.
+function plain(query) {
+  return fold(String(query || '').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660).replace(/(\d)\s*[-–—]\s*(?=\d)/g,'$1 to ').replace(/&/g,' and '))
+    .replace(/\b(?:through|thru|until|till)\b/g,'to')
+    .replace(/(^| )(?:ال)?(?:فصل|فصول)(?= |$)/g,'$1chapter')
+    .replace(/\b(ch(?:apters?)?) (?:no|num|number|numbers|رقم) /g,'$1 ')
+    .replace(new RegExp('(^| )(first|last|final) ('+number+') chapters?(?= |$)','g'),(_,space,side,word)=>{
+      const n = Math.min(value(word),13)
+      return space+(side==='first' ? 'chapters 1 to '+n : 'chapters '+(14-n)+' to 13')
+    })
+}
 // The chapters asked for by number, and the rest of the words.
 function asked(query) {
-  let text = fold(String(query || '').replace(/(\d)\s*[-–—]\s*(?=\d)/g,'$1 to ').replace(/&/g,' and '))
+  let text = plain(query)
   const ids = new Set()
-  if (/^\d{1,2}$/.test(text)) return {ids:[Number(text)],text:''}
+  // “go to 8” has nothing else to look for than the chapter.
+  const rest = text.split(' ').filter(word=>!filler.test(word))
+  if (rest.length===1 && /^\d{1,2}$/.test(rest[0])) return {ids:[Number(rest[0])],text:''}
   text = text.replace(named,found=>{
     const words = found.replace(/ch(?:apter)?s? ?/g,'').trim().split(' ')
     words.forEach((word,i)=>{
@@ -100,8 +117,9 @@ export function searchBook(query, rows, typing=false) {
   const partial = typing ? search(true) : []
   if (partial.length) return {rows:partial,close:false,partial:true}
   // Half of a two-word search is enough only when it is in the name.
-  const near = scope.map(row=>({row,score:hits(main(row))}))
-    .filter(({row,score})=>words.length===2 ? hits(row.label) : score>1 && score*3>=words.length)
+  const open = new Set(scope.filter(row=>row.section).map(row=>row.href))
+  const near = scope.filter(row=>!open.has(row.here)).map(row=>({row,score:hits(main(row))}))
+    .filter(({row,score})=>words.length===2 ? hits(row.index ? row.name : row.label) : score>1 && score*3>=words.length)
     .sort((a,b)=>b.score-a.score).slice(0,8).map(({row})=>row)
   if (!near.length && ids.length) return {rows:order(scope.filter(row=>!row.section && !row.index)),close:true}
   return {rows:order(near),close:true}

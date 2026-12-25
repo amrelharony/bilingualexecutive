@@ -365,9 +365,24 @@
     return (' ' + text).indexOf(' ' + word) >= 0;
   }
 
+  // One way to write a chapter number: “chapters 2-4”, “chapter no. 8”, “الفصل ٨”
+  // and “first three chapters” become “chapters 2 to 4”, “chapter 8”, “chapter 8”
+  // and “chapters 1 to 3”.
+  function plainNumbers(query, last) {
+    return fold(String(query || '').replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x660; })
+      .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 to ').replace(/&/g, ' and '))
+      .replace(/\b(?:through|thru|until|till)\b/g, 'to')
+      .replace(/(^| )(?:ال)?(?:فصل|فصول)(?= |$)/g, '$1chapter')
+      .replace(/\b(ch(?:apters?)?) (?:no|num|number|numbers|رقم) /g, '$1 ')
+      .replace(new RegExp('\\b(first|last|final) (' + NUMBER + ') chapters?\\b', 'g'), function (_, side, word) {
+        var n = Math.min(Number(word) || NUMBERS.indexOf(word) + 1, last);
+        return side === 'first' ? 'chapters 1 to ' + n : 'chapters ' + (last - n + 1) + ' to ' + last;
+      });
+  }
+
   // The chapters a search asks for by number, in the order it names them.
   function askedChapters(query, last) {
-    var q = fold(String(query || '').replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 to ').replace(/&/g, ' and '));
+    var q = plainNumbers(query, last);
     var ids = [];
     var add = function (id) { if (ids.indexOf(id) < 0) ids.push(id); };
     var value = function (word) { return Number(word) || NUMBERS.indexOf(word) + 1; };

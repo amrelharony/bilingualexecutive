@@ -1185,7 +1185,8 @@
     const {note, asked, words} = book;
     // “data contracts” is also a search for the tool called Data Contract.
     const tools = asked.length ? [] : list(query);
-    if (!asked.length && words.length) for (const row of list(words.join(' '))) {
+    // A letter left on its own, as in “Tool C”, would match half the toolkit.
+    if (!asked.length && words.some(word => word.length > 1)) for (const row of list(words.join(' '))) {
       const same = tools.find(other => other.tool === row.tool);
       if (same) same.rank = Math.max(same.rank, row.rank);
       else tools.push(row);
@@ -1228,7 +1229,11 @@
     if (!readable(view, chapter)) return readSummary(app => app.readSummaryChapter(chapter.id));
     afterClosing(() => {
       if (!lessonShown(view, chapter.id)) {
-        if (view.viewMode !== 'academy' || view.activeChapterId) view.navigateToSection('academy');
+        if (view.viewMode !== 'academy') {
+          // Leaving a tool rewrites its history entry. Back still needs that one.
+          if (location.hash) history.pushState(history.state,'');
+          view.navigateToSection('academy');
+        }
         view.openChapter(chapter.id);
       }
       focusLesson(view, chapter.id);
@@ -1259,6 +1264,10 @@
     if (history.state?.bookLayer === 'chat' || (chatEntry && history.state?.amrChat === chatEntry)) window.addEventListener('popstate',open,{once:true});
     else requestAnimationFrame(open);
     panel.close();
+    // The second half of a double click would press what now lies under the pointer.
+    const repeat = event => { if (event.detail > 1) { event.preventDefault(); event.stopImmediatePropagation(); } };
+    window.addEventListener('click',repeat,true);
+    setTimeout(() => window.removeEventListener('click',repeat,true),600);
   }
 
   function renderMatches(event) {

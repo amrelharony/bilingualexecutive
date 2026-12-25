@@ -220,6 +220,16 @@ function readingProgress(article) {
   if (location.hash) {
     const target = document.getElementById(location.hash.slice(1))
     target?.scrollIntoView()
+    // Pictures and fonts above the section can still change its place, most of all
+    // on a phone held sideways. Stay on it until the reader moves or it settles.
+    if (target) {
+      const settle = new ResizeObserver(()=>target.scrollIntoView())
+      const done = new AbortController()
+      const stop = () => { settle.disconnect(); done.abort() }
+      settle.observe(document.body)
+      for (const type of ['wheel','touchstart','pointerdown','keydown','hashchange']) addEventListener(type,stop,{signal:done.signal,passive:true})
+      setTimeout(stop,3000)
+    }
     target?.classList.add('book-location')
     addEventListener('hashchange',()=>target?.classList.remove('book-location'),{once:true})
   } else if (params.has('resume') && last?.n === chapter && last.extra === extra?.id) {
