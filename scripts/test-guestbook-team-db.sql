@@ -38,6 +38,10 @@ begin
     exception when insufficient_privilege then null;
     end;
 
+    -- Each of the six reactions that the page offers is accepted. The longest name has nine letters.
+    insert into public.guestbook_reactions(entry_id,user_id,emoji)
+        select entry,'dev_3',name from unnest(array['fire','heart','thumbsup','clap','rocket','lightbulb']) name;
+
     -- Only the right token removes a row. A direct delete is refused.
     begin
         delete from public.guestbook_entries;
