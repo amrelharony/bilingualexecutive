@@ -23,7 +23,6 @@ function chat() {
     });
     const full = () => !classes.has('amr-low-height');
     const compactOptions = button(() => !full());
-    const routeLabel = button(full);
     const modeButton = button(full);
     const panel = {
         open:true, style:{setProperty(){}},
@@ -33,7 +32,7 @@ function chat() {
             remove:key=>classes.delete(key)
         }
     };
-    const env = {document, panel, routeLabel, compactOptions, modeButton,
+    const env = {document, panel, compactOptions, modeButton,
         window:{visualViewport:{height:613,offsetTop:0},innerHeight:613,innerWidth:390},
         roomy:{matches:false}, standBeside(){},
         log:{}, input:{}, form:{hidden:false}, modeList:{}, back:{}, close:button(()=>true),
@@ -62,7 +61,7 @@ test('Changing height replaces hidden focus and clears the compact Escape handle
     ui.classes.add('amr-options-open');
     ui.compactOptions.setAttribute('aria-expanded','true');
     ui.resize(613);
-    assert.equal(ui.document.activeElement,ui.routeLabel);
+    assert.equal(ui.document.activeElement,ui.modeButton);
     assert.equal(ui.classes.has('amr-options-open'),false);
     assert.equal(ui.compactOptions['aria-expanded'],'false');
 });

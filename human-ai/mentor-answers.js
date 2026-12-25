@@ -1,5 +1,5 @@
-// Public book material is the only context attached to a typed question.
-// Scores, drafts, the selected text and flashcard progress never enter this request.
+// Amr's answers come from the published book and the page that is open.
+// Nothing in this file sends a question, a score or a draft anywhere.
 const terms = text => new Set((text.toLowerCase().match(/[a-z0-9]{3,}/g) || [])
   .filter(word => !/^(the|and|for|that|this|what|when|why|who|how|can|could|would|you|your|with|from|does|about|book|chapter|please|explain|give|are|should|that|have|was|will|its)$/.test(word)))
 
@@ -30,34 +30,43 @@ export function passages(article) {
   return items
 }
 
-export async function askBook(question, context, signal) {
-  const response = await fetch('../api/chat', {
-    method:'POST', headers:{'Content-Type':'application/json'}, signal,
-    body:JSON.stringify({book:'human-ai',message:question.slice(0,500),context:context.slice(0,3900)})
-  })
-  if (!response.ok || !response.body) throw Error('Chat unavailable')
-  const stream = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = '', text = ''
-  function consume(line) {
-    if (!line.startsWith('data:')) return
-    const data = line.slice(5).trim()
-    if (!data || data === '[DONE]') return
-    const content = JSON.parse(data)?.choices?.[0]?.delta?.content
-    if (typeof content === 'string') text += content
-  }
-  try {
-    while (true) {
-      const {value,done} = await stream.read()
-      buffer += decoder.decode(value,{stream:!done})
-      const lines = buffer.split(/\r?\n/)
-      buffer = lines.pop()
-      lines.forEach(consume)
-      if (done || text.length > 2600) { consume(buffer); break }
+// Everything typed in chat is matched on this device. A row has its main words in
+// `search`, supporting text in `more` and, where it has one, its chapter number.
+// A section of the open page is marked.
+export const fold = text => String(text || '').normalize('NFKC').toLowerCase()
+  .replace(/['’]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+const filler = /^(?:a|an|the|and|or|of|on|in|to|for|from|with|by|at|as|is|are|was|be|been|am|do|does|did|done|can|could|would|should|will|shall|may|might|must|i|im|ive|id|me|my|we|our|us|you|your|it|its|they|them|their|he|she|this|that|these|those|there|here|what|whats|when|where|which|why|who|how|if|about|into|than|then|so|but|not|no|yes|please|find|show|give|get|need|want|like|help|search|look|looking|open|go|take|read|use|using|make|have|has|had|any|some|all|more|most|much|many|best|good|way|ways|between|difference|different|mean|means|explain|tell|say|says|every|know|stand|stands|really|just|book|chapter|chapters|tool|tools|thing|things|lets|dont|cant)$/
+
+export function searchBook(query, rows) {
+  const text = fold(query)
+  const named = /(?:^| )ch(?:apter)? ?(\d{1,2})(?= |$)|^(\d{1,2})$/
+  const n = Number(text.match(named)?.slice(1).find(Boolean) || 0)
+  const all = (n ? text.replace(named,' ') : text).split(' ').filter(word=>word && !filler.test(word))
+  // The book is in English, so an English term is what an Arabic question can match.
+  const latin = all.filter(word=>/[a-z0-9]/.test(word))
+  const words = (latin.length ? latin : all).map(word=>word.length>3 ? word.replace(/s$/,'') : word)
+  const scope = rows.filter(row=>row.section ? words.length && !n : !n || row.chapter===n)
+  if (!words.length) return {rows:scope,close:false}
+  // A word matches from its start, so “sprint” finds “sprints”. A number matches whole.
+  const hits = text => words.filter(word=>(' '+text+' ').includes(' '+word+(/^\d+$/.test(word) ? ' ' : ''))).length
+  const groups = [...new Set(rows.map(row=>row.group))]
+  const titled = row => Number(hits(fold(row.label))===words.length)
+  // Names and headings come first. The text under them counts when no name fits.
+  const best = list => {
+    for (const text of [row=>row.search, row=>row.search+' '+(row.more || '')]) {
+      const found = list.filter(row=>hits(text(row))===words.length)
+      if (found.length) return found.sort((a,b)=>groups.indexOf(a.group)-groups.indexOf(b.group) || titled(b)-titled(a))
     }
-  } finally { await stream.cancel().catch(()=>{}) }
-  if (!text.trim()) throw Error('No answer')
-  return text.trim().replaceAll('**','').slice(0,2600)
+    return []
+  }
+  const exact = [...best(scope.filter(row=>row.section)).slice(0,4), ...best(scope.filter(row=>!row.section))]
+  if (exact.length) return {rows:exact,close:false}
+  // Half of a two-word search is enough only when it is in the name.
+  const near = scope.map(row=>({row,score:hits(row.search)}))
+    .filter(({row,score})=>words.length===2 ? hits(fold(row.label)) : score>1 && score*3>=words.length)
+    .sort((a,b)=>b.score-a.score).slice(0,8).map(({row})=>row)
+  if (!near.length && n) return {rows:scope,close:true}
+  return {rows:rows.filter(row=>near.includes(row)),close:true}
 }
 
 // Match published chapter notes locally. Neither a highlight nor a private
@@ -102,4 +111,6 @@ export function localIntent(question) {
   if (/^(next step|what (?:should i do )?next)$/.test(text)) return 'next'
   if (/^(?:give me an |show (?:me )?an )?example$/.test(text)) return 'example'
   if (/^(?:find (?:a |my )?(?:tool|chapter)|browse|all tools|all chapters)$/.test(text)) return 'browse'
+  if (/^(?:hi|hello|hey|good (?:morning|afternoon|evening))(?: amr)?$/.test(text)) return 'welcome'
+  if (/^(?:thanks|thank you|thank you very much|thanks a lot)(?: amr)?$/.test(text)) return 'thanks'
 }

@@ -42,7 +42,7 @@ function setup(){
     panel:{...control('panel'),open:true},welcome:control('welcome'),portrait,modeButton:control('mode'),sprite:{},
     MutationObserver:class {observe(){}},modeControls(){},paintPortrait(){},updateSend(){},exchange:null,gestureTimer:0,stopPresentation(){},
     setTimeout:setTimer,setInterval:setTimer,clearTimeout:clearTimer,clearInterval:clearTimer,
-    performance,askDraft:'',streaming:false,recognition:null,lastSubmit:0,reply,sent};
+    performance,recognition:null,reply,sent};
   runInNewContext(speech+`
     function submitQuestion(value) {
       sent.push(value);

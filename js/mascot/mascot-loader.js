@@ -22,9 +22,9 @@
   function loadMascot() {
     for (const file of enhancements) loadScript(file).catch(error => console.warn('[Amr]', error));
     if (!pending) {
-      pending = (window.AmrDialogue ? Promise.resolve() : loadScript('amr-dialogue.js?v=amr-audit-2'))
-        .then(() => loadScript('book-chat.js?v=amr-audit-2'))
-        .then(() => loadScript('mascot-assistant.js?v=chat-1'))
+      pending = (window.AmrDialogue ? Promise.resolve() : loadScript('amr-dialogue.js?v=search-1'))
+        .then(() => loadScript('book-chat.js?v=search-1'))
+        .then(() => loadScript('mascot-assistant.js?v=search-1'))
         .catch(error => { pending = null; throw error; });
     }
     return pending;

@@ -5,19 +5,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const source = fs.readFileSync(path.join(__dirname, '../js/mascot/book-chat.js'), 'utf8');
-function fixture() {
-    const storage = new Map(), requests = [], window = {};
+function fixture(saved = []) {
+    const storage = new Map(saved), requests = [], window = {};
     const localStorage = {
         getItem:key => storage.get(key),
         setItem:(key, value) => storage.set(key, value),
         removeItem:key => storage.delete(key)
     };
-    const fetch = async (url, options) => {
-        requests.push({url, ...JSON.parse(options.body)});
-        const data = JSON.stringify({choices:[{delta:{content:'From the book.'}}]});
-        return new Response('data: ' + data + '\n\ndata: [DONE]\n\n');
-    };
-    vm.runInNewContext(source, {window, localStorage, fetch, AbortController, TextDecoder, setTimeout, clearTimeout, performance});
+    const fetch = async (...request) => { requests.push(request); return new Response('{}', {status:503}); };
+    vm.runInNewContext(source, {window, localStorage, fetch});
     return {chat:window._BookChat, storage, requests};
 }
 
@@ -48,7 +44,6 @@ test('each board member asks distinct questions, responds to the pitch and ends 
     assert.equal(openings.size, roles.length);
     assert.equal(storage.size, 0);
     assert.equal(requests.length, 0);
-    assert.equal(chat.chatHistory.length, 0);
 });
 
 test('a boardroom run identifies missing evidence, limits and accountability without awarding a pass', () => {
@@ -99,28 +94,21 @@ test('perspective cards preserve text and paragraph breaks and never infer a sec
     assert.equal(single[0].copy, 'Review <a> & the cost');
 });
 
-test('Ask sends only the scoped conversation to the server, never local rehearsal or another task', async () => {
+test('notes, searches and rehearsals never contact a server or leave anything in the browser', async () => {
     const {chat, storage, requests} = fixture();
     const pitch = chat.rehearse('cfo', 'Private meeting');
     pitch.respond('A private proposal');
-    const run = async (question, history) => {
-        let result;
-        await chat.streamChat(question, null, (answer, matches, info) => {
-            result = {answer, source:info.source};
-        }, assert.fail, 'Business perspective', history);
-        assert.deepEqual(result, {answer:'From the book.', source:'server'});
-    };
-    const first = [];
-    await run('First task', first);
-    await run('First follow-up', first);
-    await run('Second task', []);
+    for (const question of ['What is the Green Light Test?', 'My private question', 'ما هو Kubernetes؟']) {
+        chat.note(question);
+        chat.search(question, [{id:1, title:'The Fintech Tsunami', desc:'Why banks must change.'}]);
+    }
+    for (let id = 1; id <= 10; id++) assert.deepEqual([...chat.chapterNote(id).chapters], [id]);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests.length, 0);
     assert.equal(storage.size, 0);
-    await run('A general question');
-    assert.deepEqual(requests.map(request => request.history.length), [0, 2, 0, 0]);
-    assert.match(requests[0].context, /Business perspective/);
-    assert.doesNotMatch(JSON.stringify(requests), /private/i);
-    assert.equal(storage.size, 1);
-    assert.doesNotMatch([...storage.values()][0], /private|task|follow-up/i);
-    chat.clearHistory();
-    assert.equal(storage.size, 0);
+});
+
+test('a conversation saved by an earlier version is removed, and other saved work stays', () => {
+    const {storage} = fixture([['bilingual_book_chat_history', '{"messages":[{"content":"old"}]}'], ['bilingual_scores', '[1]']]);
+    assert.deepEqual([...storage.keys()], ['bilingual_scores']);
 });
