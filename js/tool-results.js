@@ -3,6 +3,8 @@
 import {stage, pressReady} from './series-model.js?v=2';
 const {PI, sin, cos, atan2, hypot, max, min, round} = Math, stages = new WeakMap(), flat = PI / 2;
 const put = (key, kind, x, y, z, w, h, d, more) => ({key, kind, at:[x, y, z], size:[w, h, d], ...more});
+// The picture has room for the first few rows only, so its caption says when there are more.
+const drawn = (n, all, what) => n < all ? `The first ${n} of ${all} ${what}` : `${n} ${what}`;
 const short = (text, n = 22) => text.length > n ? text.slice(0, n - 1).trimEnd() + '…' : text;
 
 const builders = {
@@ -119,7 +121,7 @@ const builders = {
       } else parts.push(put(key + 'plinth', 'can', x, .1, z, .66, .14, .66, {mark:2}), put(key, 'person', x, .24, z, .32, .9, .27), put(key + 'pole', 'can', x + .27, .24, z, .03, 1.1, .03), put(key + 'flag', 'box', x + .42, 1.1, z, .3, .2, .02));
       labels.push({at:k ? [x, 1.32, z - .3] : [x, .1, z + .8], foot:!k, text:' ' + short(p.name, 18), value:`${p.score} ${p.recommendation.toLowerCase()}`, gold:kill});
     });
-    return {parts, labels, tip:.36, caption:`${n} projects in a churchyard. ${r.killList.length} have a gravestone, ${r.pivotList.length} stand in an open grave and the rest are on their feet.`};
+    return {parts, labels, tip:.36, caption:`${drawn(n, r.ranked.length, 'projects')} in a churchyard. ${list.filter(p => p.recommendation === 'KILL').length} have a gravestone, ${list.filter(p => p.recommendation === 'PIVOT').length} stand in an open grave and the rest are on their feet.`};
   },
 
   // Lighthouse Kit: every signal that is ready lays one course of the tower, and the tenth lights the lamp.
@@ -164,7 +166,7 @@ const builders = {
       const books = 1 + round((100 - d.score) / 100 * 6); for (let q = 0; q < books; q++) set('book' + q, 'box', arm - .06 + (q % 2 ? .03 : -.02), q * .088, 0, .4, .078, .34, {mark:3, tone:q % 2 ? .7 : 1, turn:(q % 3 - 1) * .12});
       labels.push({at:k ? [x, 1.36, z] : [x, .06, z + .5], foot:!k, text:' ' + short(d.title, 20), value:d.score + '%', gold:heavy});
     });
-    return {parts, labels, tip:.36, caption:`${n} decisions as seesaws. ${list.filter(d => d.score >= 50).length} tip towards seniority and the rest towards evidence.`};
+    return {parts, labels, tip:.36, caption:`${drawn(n, r.analyzed.length, 'decisions')} as seesaws. ${list.filter(d => d.score >= 50).length} tip towards seniority and the rest towards evidence.`};
   },
 
   // Feature Factory: ten parcels leave the works. The gold ones are the part of the score that is about outcomes.
@@ -251,10 +253,10 @@ const builders = {
       // The ladder is still too short.
       for (const s of [-.07, .07]) parts.push(put(key + 'rail' + s, 'box', x - .02, .06, z + .42 + s, .03, floor + .12, .03, {lean:-.12}));
       for (let s = 1; s < floor / .16; s++) parts.push(put(key + 'rung' + s, 'box', x - .02 + s * .16 * .12, .06 + s * .16, z + .42, .025, .025, .15));
-      labels.push({at:k ? [x, top + .56, z] : [x, .04, z + .62], foot:!k, text:' ' + t.name, value:`${t.score} of ${t.benchmark}`, gold:t.weightedGap >= 5});
+      labels.push({at:k ? [x, top + .56, z] : [x, .04, z + .62], foot:!k, text:' ' + t.name, value:`${t.score} of ${t.benchmark}`, gold:t.weightedGap > 5});
     });
     parts.unshift(put('square', 'box', 0, 0, 0, wide + .3, .03, rows * 1.9 + .2, {mark:5, tone:.65}));
-    return {parts, labels, tip:.36, caption:`${n} pairs of towers. Each customer stands on your score, and the gold storeys next to them are the gap to the benchmark.`};
+    return {parts, labels, tip:.36, caption:`${drawn(n, r.analyzed.length, 'pairs of towers')}. Each customer stands on your score, and the gold storeys next to them are the gap to the benchmark.`};
   },
 
   // Margin Erosion: a stack of coins for each product on the shore. The gold ones are at risk today and the loose ones within the forecast.
@@ -276,7 +278,7 @@ const builders = {
     });
     // The competitor's boat, and the owner on the beach.
     const bx = wide / 2 - .5; parts.push(put('boat', 'box', bx, .06, 1.85, .82, .18, .32, {mark:3}), put('boatmast', 'can', bx, .22, 1.85, .035, .95, .035), put('sail', 'cone', bx + .1, .34, 1.87, .5, .74, .05), put('sailor', 'person', bx - .28, .2, 1.85, .15, .44, .13), put('owner', 'person', -wide / 2 + .06, .16, .12, .22, .66, .19));
-    return {parts, labels, tip:.34, caption:`${n} stacks of coins on a shore, as tall as their revenue. Each label is the revenue at risk after ${r.years} years, and the gold coins are at risk today.`};
+    return {parts, labels, tip:.34, caption:`${drawn(n, r.analyzed.length, 'stacks of coins')} on a shore, as tall as their revenue. Each label is the revenue at risk after ${r.years} years, and the gold coins are at risk today.`};
   },
 
   // Batch Gauge: a train for each feed, stopped where it has got to at the moment the business needs the data.
@@ -295,7 +297,7 @@ const builders = {
     // The platform where the data is due.
     const px = long / 2 + .78, deep = n * gap; parts.push(put('platform', 'box', px, .05, 0, .8, .2, deep, {mark:1}), put('canopy', 'box', px, 1.02, 0, .9, .07, deep, {mark:3}), put('clockpost', 'can', px - .34, .25, deep / 2 - .1, .06, 1.2, .06), put('clock', 'can', px - .34, 1.6, deep / 2 - .14, .38, .08, .38, {tilt:flat, mark:2, gold:1}));
     for (let i = 0; i < 4; i++) parts.push(put('pillar' + i, 'can', px + .28, .25, (i - 1.5) * deep / 4.4, .07, .78, .07)); for (let i = 0; i < 6; i++) parts.push(put('waiting' + i, 'person', px - .16 + (i % 2) * .16, .25, (i - 2.5) * deep / 7, .16, .46, .14));
-    return {parts, labels, tip:.6, caption:`${n} trains bound for one platform. Each stands as far along the line as its data has got when it is due.`};
+    return {parts, labels, tip:.6, caption:`${n < r.analyzed.length ? `The ${n} trains most at risk, out of ${r.analyzed.length},` : `${n} trains`} bound for one platform. Each stands as far along the line as its data has got when it is due.`};
   },
 
   // Resistance Radar: a tug of war. Each person is as tall as their influence, and the knot moves to the stronger side.
@@ -386,7 +388,7 @@ const builders = {
       labels.push(fallen ? {at:[x, .02, .7 + (i % 2) * .2], foot:true, text:weak.has(k.name) ? ' ' + short(k.name, 25) : '', value:String(k.score), gold:true} : {at:[x, top + .28, 0], text:weak.has(k.name) ? ' ' + short(k.name, 20) : '', value:String(k.score)});
     });
     parts.push(put('auditor', 'person', wide / 2 + .1, .07, .78, .22, .68, .19), put('board', 'box', wide / 2 - .04, .4, .88, .14, .18, .02, {mark:3}));
-    return {parts, labels, tip:.18, caption:`${n} claims, each hanging from five links of evidence. ${list.filter(k => dims.some(d => !(parseInt(k[d]) > 0))).length} have a missing link and are on the floor.`};
+    return {parts, labels, tip:.18, caption:`${drawn(n, r.evaluated.length, 'claims')}, each hanging from five links of evidence. ${list.filter(k => dims.some(d => !(parseInt(k[d]) > 0))).length} have a missing link and are on the floor.`};
   },
 
   // Cloud Bill Shock: the bill as a tank under the cloud, with a leak for each saving that nobody has made.

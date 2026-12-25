@@ -133,6 +133,7 @@ function directory() {
   // The pictures already on the page stay, so none of them blinks.
   const plates = [...document.querySelectorAll('#catalog .plate')]
   $('#catalog').replaceChildren()
+  const numbers = 'one two three four five six seven eight nine ten eleven twelve thirteen'.split(' ')
   const items = chapters.map(([title,summary],i) => {
     const n = i+1
     const li = document.createElement('li')
@@ -144,7 +145,7 @@ function directory() {
       <span class="go" aria-hidden="true">→</span></a>`
     if (plates[i]) li.querySelector('.plate').replaceWith(plates[i])
     $('#catalog').append(li)
-    return {li,text:[title,summary,tool.name,tool.description,n].join(' ').toLowerCase()}
+    return {li,text:[title,summary,tool.name,tool.description,'chapter '+n+' '+numbers[i]].join(' ').toLowerCase()}
   })
   if (view === 'read') {
     for (const item of extras) {
@@ -164,9 +165,14 @@ function directory() {
   search.hidden = false
   search.oninput = () => {
     const q = search.value.toLowerCase().replace(/[-–—]/g,' ').trim()
+    const words = q.split(/\s+/)
     let found = 0
     for (const {li,text} of items) {
-      li.hidden = !text.replace(/[-–—]/g,' ').toLowerCase().includes(q)
+      const plain = text.replace(/[-–—]/g,' ')
+      // A number must match a whole number, so "chapter 1" does not list chapters 10 to 13.
+      // "Chapter one" is a number too: "one" is also inside other words.
+      li.hidden = !words.every((word,i) => /^\d+$/.test(word) ? plain.split(/\D+/).some(n => n && +n === +word) :
+        words[i-1] === 'chapter' && numbers.includes(word) ? plain.includes('chapter ' + (numbers.indexOf(word)+1) + ' ' + word) : plain.includes(word))
       if (!li.hidden) found++
     }
     $('#count').textContent = !q ? '' : found ? found + (found === 1 ? ' match' : ' matches') : 'No matches. Try a different topic or clear the search.'
@@ -345,6 +351,8 @@ function openChapter() {
   jump.selectedIndex = index
   jump.title = sequence[index].title
   jump.onchange = () => location.assign(jump.value)
+  // Back can restore this page with the chapter that was chosen on the way out.
+  addEventListener('pageshow', () => { jump.selectedIndex = index })
   if (extra) {
     jump.setAttribute('aria-label','Switch section')
     $('#detail .modes').hidden = true

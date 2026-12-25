@@ -143,7 +143,7 @@ document.addEventListener('alpine:init', () => {
             this.$nextTick(() => {
                 this.chartInstance = window.ChartHelpers.renderBarChart(
                     'batchGaugeChart', labels, datasets, this.chartInstance,
-                    { horizontal: true, yMax: 10 }
+                    { horizontal: true, xMax: 10 }
                 );
             });
 

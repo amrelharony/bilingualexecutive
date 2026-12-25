@@ -149,9 +149,11 @@ document.addEventListener('alpine:init', () => {
                 hpRemaining: Math.max(0, this.hp)
             };
 
-            // Trigger Leaderboard Save if Won
+            // Trigger Leaderboard Save if Won, otherwise just load the list
             if (status === "PROMOTED") {
                 this.saveScore();
+            } else {
+                this.fetchLeaderboard();
             }
         },
 

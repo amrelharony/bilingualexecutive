@@ -143,6 +143,8 @@ document.addEventListener('alpine:init', () => {
             const phaseData = r.phaseResults.map(p =>
                 `${p.name}: ${p.currentHours}h -> ${p.aiAssistedHours}h (${p.multiplier}x multiplier, ${p.reductionPct}% reduction, ${p.annualHoursSaved}h/yr saved, $${p.annualDollarSaved.toLocaleString()}/yr)`
             ).join('\n');
+            const slowest = r.phaseResults.filter(p => p.aiAssistedHours > 0)
+                .reduce((low, p) => !low || p.multiplier < low.multiplier ? p : low, null) || r.lowestPhase;
 
             return `AI Velocity Multiplier Analysis:
 
@@ -170,7 +172,7 @@ Impact Extremes:
 - Lowest Impact: ${r.lowestPhase.name} (${r.lowestPhase.annualHoursSaved}h/yr, ${r.lowestPhase.multiplier}x)
 
 Based on this analysis, provide:
-1. Prioritized AI tool adoption roadmap targeting ${r.lowestPhase.name} (lowest multiplier: ${r.lowestPhase.multiplier}x)
+1. Prioritized AI tool adoption roadmap targeting ${slowest.name} (lowest multiplier: ${slowest.multiplier}x)
 2. Specific AI tool recommendations per phase (Copilot, AI test generators, etc.)
 3. Risk assessment: where AI speed gains might reduce quality
 4. 90-day plan to move from ${r.maturityTier} to ${r.nextTierTarget ? r.nextTierTarget.tier : 'sustained AI-Native excellence'}

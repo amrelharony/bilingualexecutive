@@ -75,7 +75,7 @@ document.addEventListener('alpine:init', () => {
 
             // Radar chart values: each KPI as a single axis
             const radarLabels = evaluated.map(k => k.name.length > 18 ? k.name.slice(0, 16) + '…' : k.name);
-            const radarValues = evaluated.map(k => Math.round(k.score / 25));     // 0..4 scale
+            const radarValues = evaluated.map(k => k.score / 25);     // 0..4 scale, unrounded so PARTIAL stays below the threshold
 
             if (claimOnly) {
                     portfolio = 'EVIDENCE GAPS';

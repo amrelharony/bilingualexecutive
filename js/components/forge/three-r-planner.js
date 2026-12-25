@@ -30,9 +30,9 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             try {
-                const saved = window.StorageHelpers?.load('three-r');
-                if (Array.isArray(saved) && saved.length && saved[0].roles) {
-                    this.roles = saved[0].roles.map(r => ({ ...r, id: this.nextId++ }));
+                const saved = window.StorageHelpers?.loadLatest('three-r');
+                if (saved?.roles?.length) {
+                    this.roles = saved.roles.map(r => ({ ...r, id: this.nextId++ }));
                     return;
                 }
             } catch (_) {}
@@ -149,6 +149,11 @@ document.addEventListener('alpine:init', () => {
             if (totalHeadcount === 0) {
                 verdict = 'EMPTY'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Add roles to plan'; verdictDesc = ''; action = '';
+            } else if (buckets.KEEP === totalHeadcount) {
+                verdict = 'NO TRANSITION NEEDED'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10 border-slate-500/30';
+                verdictTitle = 'No role needs to move.';
+                verdictDesc = 'Every role is below 60% automatability, so everyone keeps their job in this plan.';
+                action = 'Check the automatability ratings with the people doing the work. Run the plan again when the AI tools change.';
             } else if (releasePct === 0 && totalHeadcount > 50) {
                 verdict = 'DISHONEST PLAN'; verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = 'Dishonest plan — no Releases.';
@@ -160,6 +165,12 @@ document.addEventListener('alpine:init', () => {
                 verdictTitle = 'Bionic Pivot — humans moving up the value chain.';
                 verdictDesc = `${retrainPct}% of affected staff become Customer Success Managers. This is the Nordea / Nora pattern — automate the commodity work to free humans for the premium work.`;
                 action = 'Stand up the Customer Success academy now. The 6-month lead time on retraining means you have to start before the AI deployment, not after.';
+            } else if (buckets.RETRAIN + buckets.REDEPLOY === 0) {
+                verdict = 'RELEASE ONLY';
+                verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
+                verdictTitle = 'Release only: nobody is retrained or redeployed.';
+                verdictDesc = `${buckets.RELEASE} of ${totalHeadcount} people leave and the plan has no upskilling route.`;
+                action = 'Look again for people with empathy, bank knowledge or technical skills who could move to a new role before you publish this plan.';
             } else {
                 verdict = 'BALANCED 3-R';
                 verdictColor = 'text-blue-400'; verdictBg = 'bg-blue-500/15 border-blue-500/40';

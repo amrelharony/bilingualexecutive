@@ -99,8 +99,11 @@
                 else schedule(100);
             }).subscribe(status => {
                 if (peer !== listener) return;
+                const lost = peer.ready && status !== 'SUBSCRIBED';
                 peer.ready = status === 'SUBSCRIBED';
                 if (peer.ready && peer.queued) signalPeers(peer.session);
+                // Changes can be missed from here on, so poll again.
+                if (lost && !flight) schedule(30000);
             });
         } catch { if (listener === peer) stopListening(); }
     }
@@ -108,10 +111,12 @@
         const peer = listener;
         if (peer?.session !== session) return;
         peer.queued = !peer.ready;
-        if (!peer.ready) return;
+        if (!peer.channel) return;
+        const payload = {proof:peer.proof};
         try {
-            Promise.resolve(peer.channel.send({type:'broadcast', event:'changed',
-                payload:{proof:peer.proof}})).catch(() => {});
+            // Some networks block the live channel. The notice then goes out as a plain request.
+            Promise.resolve(peer.ready ? peer.channel.send({type:'broadcast', event:'changed', payload})
+                : peer.channel.httpSend?.('changed', payload)).catch(() => {});
         } catch { /* Background refresh will pick up the change. */ }
     }
     function scope(next) {
@@ -295,6 +300,8 @@
     }
     async function synchronize(session) {
         void listen(session);
+        // A channel that connects later may have missed a change made meanwhile.
+        const live = listener?.ready;
         notify('syncing');
         // Atomic writes return the last two runs from all linked devices, including
         // any result this tab missed while it was offline or in the background.
@@ -339,7 +346,8 @@
         lastSyncedAt = Date.now();
         const more = pending(session.epoch).length > 0;
         notify(more ? 'pending' : 'synced', rejected.size ? 'Some saved results could not sync. Other results are up to date.' : '');
-        schedule(rejected.size ? 60000 : more ? 0 : 30000);
+        // Peers announce their changes on a live channel, so check it only rarely.
+        schedule(rejected.size ? 60000 : more ? 0 : live && listener?.ready ? 300000 : 30000);
     }
     function refresh() {
         if (!link) return Promise.resolve();
@@ -506,7 +514,7 @@
         if (session !== link) throw new Error('Your linked history changed. Show a new QR code.');
         if (!Number.isSafeInteger(issued?.expiresAt) || !Number.isSafeInteger(issued.serverNow))
             throw new Error('Amr could not read the QR expiry. Show a new QR code.');
-        return {token, url:location.origin + '/#amr-link=' + token,
+        return {token, url:location.origin + location.pathname + '#amr-link=' + token,
             expiresAt:Date.now() + Math.max(0, issued.expiresAt - issued.serverNow)};
     }
     async function cancelQrInvite(token) {

@@ -132,17 +132,20 @@ document.addEventListener('alpine:init', () => {
                 .sort((a, b) => b.cureScore - a.cureScore);
 
             const overall = this.overallSeverity;
+            // The average of five hides a single acute pattern, so the worst ones count on their own.
+            const acute = summary.filter(s => s.severity >= 70).length;
+            const rising = summary.filter(s => s.severity >= 45).length;
             let tier;
             if (overall >= 60)      tier = { label: 'TRANSFORMATION-AT-RISK', color: 'text-red-400',    desc: 'Multiple acute failure patterns. Stop adding scope; run the cures sequentially.' };
-            else if (overall >= 35) tier = { label: 'COURSE-CORRECT-NOW',     color: 'text-amber-400',  desc: 'Two or more patterns are gaining momentum. Address the top one this quarter.' };
-            else if (overall >= 15) tier = { label: 'WATCHFUL',                color: 'text-yellow-400', desc: 'Early signals only. Maintain monthly check-ins on these dimensions.' };
+            else if (overall >= 35 || acute || rising > 1) tier = { label: 'COURSE-CORRECT-NOW',     color: 'text-amber-400',  desc: 'One or more patterns are gaining momentum. Address the top one this quarter.' };
+            else if (overall >= 15 || rising) tier = { label: 'WATCHFUL',                color: 'text-yellow-400', desc: 'Early signals only. Maintain monthly check-ins on these dimensions.' };
             else                    tier = { label: 'HEALTHY',                 color: 'text-green-400',  desc: 'No major failure patterns active. Keep the diagnostic running quarterly.' };
 
             this.result = {
                 summary, cures, overall, tier,
                 radarLabels: summary.map(s => s.label),
                 // Invert severity so higher = healthier on the radar
-                radarValues: summary.map(s => Math.max(1, Math.round((100 - s.severity) / 20)))
+                radarValues: summary.map(s => Math.max(1, (100 - s.severity) / 20))
             };
 
             this.$nextTick(() => {

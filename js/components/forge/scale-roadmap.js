@@ -135,7 +135,11 @@ document.addEventListener('alpine:init', () => {
             } else if (stages.some(s => s.stage === 'Colony')) {
                 verdict = 'COLONY HORIZON';
                 color = 'text-amber-400';
-                desc = `${horizon} months allows pilot + colony only. Increase horizon or reduce risk appetite to reach Tribe.`;
+                desc = `${horizon} months allows ${startSeq === 1 ? 'pilot + colony' : 'colony'} only. Increase horizon${appetite === 'Aggressive' ? '' : ' or raise risk appetite'} to reach Tribe.`;
+            } else if (startSeq === 4) {
+                verdict = 'ENTERPRISE ROLLOUT CUT SHORT';
+                color = 'text-yellow-400';
+                desc = `The Enterprise rollout takes ${stages[0].durationMonths} months at this risk appetite. ${horizon} months covers only part of it.`;
             } else {
                 verdict = 'PILOT-ONLY HORIZON';
                 color = 'text-red-400';

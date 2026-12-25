@@ -29,12 +29,12 @@ document.addEventListener('alpine:init', () => {
                 bookScript: '"Sarah, I\'m not trying to steal your headcount. I\'m trying to steal your headaches. Right now, your team spends 60% of their time fixing data errors from IT. If we embed them in the Squad, they can fix the code BEFORE it breaks. They still report to you for their career growth, but we give them a chance to stop the fire rather than just fight it. Let\'s try it for 90 days. If it hurts your operation, we revert."',
                 bookShift: 'Acknowledge their ownership, then reframe the change as "pain relief" rather than "loss of control."',
                 resistanceMeter: 80,
-                effectivenessMatrix: { empathize: 25, evidence: 35, incentivize: 5, involve: 30 },
+                effectivenessMatrix: { empathize: 25, evidence: 55, incentivize: 5, involve: 30 },
                 strategies: {
-                    empathize: { label: 'Empathize', response: 'Margaret pauses. Her shoulders drop. "You actually understand what\'s at stake? Most transformation people just want to move fast and break things." She uncrosses her arms for the first time.' },
-                    evidence: { label: 'Show Evidence', response: 'Margaret examines the data carefully. "These numbers... you ran this against our actual transaction patterns?" She pulls out her own spreadsheets. "Let me cross-reference with our exception rates." For the first time, she is engaging rather than defending.' },
-                    incentivize: { label: 'Incentivize', response: '"Are you trying to buy my support?" Margaret\'s eyes narrow. "I\'m not motivated by a bigger title. I\'m motivated by not watching everything I built get torn down by people who think banking is an app." You\'ve offended her.' },
-                    involve: { label: 'Involve', response: 'Margaret leans forward. "You want me to help DESIGN the new process? Not just rubber-stamp it?" Something shifts. "If I could ensure the edge cases are handled, if my team\'s knowledge is captured, not discarded..." She looks interested.' }
+                    empathize: { label: 'Empathize', response: 'Sarah pauses. Her shoulders drop. "You actually understand what\'s at stake? Most transformation people just want to move fast and break things." She uncrosses her arms for the first time.' },
+                    evidence: { label: 'Show Evidence', response: 'Sarah examines the data carefully. "These numbers... you ran this against our actual transaction patterns?" She pulls out her own spreadsheets. "Let me cross-reference with our exception rates." For the first time, she is engaging rather than defending.' },
+                    incentivize: { label: 'Incentivize', response: '"Are you trying to buy my support?" Sarah\'s eyes narrow. "I\'m not motivated by a bigger title. I\'m motivated by not watching everything I built get torn down by people who think banking is an app." You\'ve offended her.' },
+                    involve: { label: 'Involve', response: 'Sarah leans forward. "You want me to help DESIGN the new process? Not just rubber-stamp it?" Something shifts. "If I could ensure the edge cases are handled, if my team\'s knowledge is captured, not discarded..." She looks interested.' }
                 },
                 bestStrategy: 'evidence', worstStrategy: 'incentivize',
                 coaching: 'The Defender fears losing what they built. Evidence works because it respects their analytical rigor. Involvement works because it preserves their agency. Incentivizing backfires because their resistance is about meaning, not money.'
@@ -49,7 +49,7 @@ document.addEventListener('alpine:init', () => {
                 bookScript: '"You are right. It DID fail in 2015. And it failed in 2018. I\'ve read the post-mortems. The reason it failed then was that we tried a \'Big Bang\' without changing the governance. That\'s why this time, we are starting with just one Lighthouse team, and we aren\'t scaling it until we prove it works. I need your institutional memory to tell me: what was the SPECIFIC landmine that killed the 2015 project, so I don\'t step on it today?"',
                 bookShift: 'Validate their experience. Convert their cynicism into "Strategic Foresight" by asking them to name the landmine.',
                 resistanceMeter: 80,
-                effectivenessMatrix: { empathize: 40, evidence: 10, incentivize: 15, involve: 15 },
+                effectivenessMatrix: { empathize: 55, evidence: 10, incentivize: 15, involve: 15 },
                 strategies: {
                     empathize: { label: 'Empathize', response: 'Dave looks surprised. "You actually looked at what happened before? Most new leaders pretend history started when they arrived." He pulls out a drawer. "I keep notes on every failed initiative. Nobody\'s ever asked to see them before." His cynicism cracks.' },
                     evidence: { label: 'Show Evidence', response: '"Data? Sure." Dave shrugs. "Project Phoenix had great data too. Beautiful dashboards. Right up until the plug was pulled." He is not anti-data -- he has seen data weaponized to justify things that never materialize.' },
@@ -69,12 +69,12 @@ document.addEventListener('alpine:init', () => {
                 bookScript: '"David, I know your job is to keep us out of the newspaper, and you\'ve done that successfully for 20 years. I am not asking you to lower the standards. I am asking you to help me MODERNIZE the shield. If we stay on the mainframe, we can\'t patch security flaws fast enough. If we move to the cloud, we can patch automatically. I need YOUR expertise to define the security rules for that environment. Will you help me build the guardrails?"',
                 bookShift: 'Move them from "Blocker" to "Co-Designer." You are not asking them to lower standards — you are asking them to design the new shield.',
                 resistanceMeter: 80,
-                effectivenessMatrix: { empathize: 10, evidence: 20, incentivize: 40, involve: 20 },
+                effectivenessMatrix: { empathize: 10, evidence: 20, incentivize: 55, involve: 20 },
                 strategies: {
-                    empathize: { label: 'Empathize', response: '"I appreciate the understanding, but this isn\'t about feelings. It\'s about governance." Robert deflects emotional approaches by retreating into process. Empathy does not register because he sees his behavior as purely rational.' },
-                    evidence: { label: 'Show Evidence', response: 'Robert examines your data. "The eight-week bottleneck is real. But your proposed solution doesn\'t address..." He launches into a technical critique. At least he is engaging with substance, but data alone will not make him relinquish control.' },
-                    incentivize: { label: 'Incentivize', response: 'Robert\'s expression changes. "A Chief Data Officer role reporting to the CEO? With a seat on the steering committee? And the data team budget separate from IT?" He puts down his phone. You found his currency.' },
-                    involve: { label: 'Involve', response: '"An advisory role? Advisory roles have no teeth." Robert is cautious. "I\'ve seen advisory boards become suggestion boxes nobody reads." He wants guaranteed influence, not just a seat.' }
+                    empathize: { label: 'Empathize', response: '"I appreciate the understanding, but this isn\'t about feelings. It\'s about governance." David deflects emotional approaches by retreating into process. Empathy does not register because he sees his behavior as purely rational.' },
+                    evidence: { label: 'Show Evidence', response: 'David examines your data. "The eight-week bottleneck is real. But your proposed solution doesn\'t address..." He launches into a technical critique. At least he is engaging with substance, but data alone will not make him relinquish control.' },
+                    incentivize: { label: 'Incentivize', response: 'David\'s expression changes. "A Chief Data Officer role reporting to the CEO? With a seat on the steering committee? And the data team budget separate from IT?" He puts down his phone. You found his currency.' },
+                    involve: { label: 'Involve', response: '"An advisory role? Advisory roles have no teeth." David is cautious. "I\'ve seen advisory boards become suggestion boxes nobody reads." He wants guaranteed influence, not just a seat.' }
                 },
                 bestStrategy: 'incentivize', worstStrategy: 'empathize',
                 coaching: 'The Gatekeeper\'s resistance is about power, not process. Empathy bounces off because they frame everything as rational governance. Incentivizing works because it offers a bigger role in the new world. Their cooperation is transactional -- find the right currency.'
@@ -185,7 +185,7 @@ document.addEventListener('alpine:init', () => {
             const worstChoices = this.history.filter(h => h.wasWorst).length;
 
             let archetype;
-            if (bestChoices >= 3) archetype = 'Change Whisperer';
+            if (won && bestChoices >= 3) archetype = 'Change Whisperer';
             else if (this.metrics.roundsWon === 3) archetype = 'Persistent Negotiator';
             else if (won) archetype = 'Adaptive Strategist';
             else if (worstChoices >= 2) archetype = 'Tone Deaf';
@@ -244,9 +244,9 @@ document.addEventListener('alpine:init', () => {
 ${roundDetails}
 
 ## EFFECTIVENESS MATRIX:
-Defender: Empathize(25), Evidence(35), Incentivize(5), Involve(30)
-Veteran: Empathize(40), Evidence(10), Incentivize(15), Involve(15)
-Gatekeeper: Empathize(10), Evidence(20), Incentivize(40), Involve(20)
+Defender: Empathize(25), Evidence(55), Incentivize(5), Involve(30)
+Veteran: Empathize(55), Evidence(10), Incentivize(15), Involve(15)
+Gatekeeper: Empathize(10), Evidence(20), Incentivize(55), Involve(20)
 
 ## COACHING INSIGHTS:
 ${coachingInsights}

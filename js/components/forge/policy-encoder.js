@@ -75,34 +75,50 @@ Manual review required if:
             const text = s.toLowerCase();
 
             // Range: "between X and Y" — units optional
-            const range = /(?:^|\s)(?:is\s+)?between\s+([\$\d,.]+)\s+and\s+([\$\d,.]+)/.exec(text);
+            const range = /(?:^|\s)(?:is\s+)?between\s+([\$\d,.]+%?)\s+and\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (range) {
                 const field = this._guessField(text);
-                return { op: 'between', field, lo: this._num(range[1]), hi: this._num(range[2]) };
+                return { op: 'between', field, lo: this._amount(field, range[1], range[3]), hi: this._amount(field, range[2], range[3]), ...(range[2].includes('%') ? { unit: '%' } : {}) };
             }
 
-            // Less than / below / under
-            const lt = /(?:^|\s)(?:less\s+than|below|under|<\s*=?\s*|smaller\s+than)\s+([\$\d,.]+%?)/.exec(text);
+            // Less than / below / under / at most. "Not less than" is the opposite: at least.
+            const lt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(less\s+than|fewer\s+than|below|under|at\s+most|up\s+to|maximum\s+of|<\s*=?\s*|smaller\s+than|lower\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (lt) {
-                return { op: '<', field: this._guessField(text), value: this._num(lt[1]), unit: lt[1].includes('%') ? '%' : '' };
+                const op = /most|up|maximum|=/.test(lt[2]) ? '<=' : '<';
+                return this._comparison(text, lt[1] ? { '<': '>=', '<=': '>' }[op] : op, lt[3], lt[4]);
             }
 
-            // Greater than / above / at least / minimum
-            const gt = /(?:^|\s)(?:greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|more\s+than)\s+([\$\d,.]+%?)/.exec(text);
+            // Greater than / above / at least / minimum. "No more than" is the opposite: at most.
+            const gt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|higher\s+than|more\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (gt) {
-                return { op: '>=', field: this._guessField(text), value: this._num(gt[1]), unit: gt[1].includes('%') ? '%' : '' };
+                const op = /least|minimum|=/.test(gt[2]) ? '>=' : '>';
+                return this._comparison(text, gt[1] ? { '>': '<=', '>=': '<' }[op] : op, gt[3], gt[4]);
+            }
+
+            // The limit comes first: "650 or higher", "40% or less"
+            const orMore = /((?:not|never|cannot)\s+(?:(?:be|have)\s+)?)?([\$\d,.]+%?)\s+(?:(year)s?\s+|months?\s+)?or\s+(?:(more|higher|above|over|older|greater)|less|fewer|lower|below|under)\b/.exec(text);
+            if (orMore) {
+                // "Not 40% or higher" is the opposite: below 40%.
+                const op = orMore[4] ? '>=' : '<=';
+                return this._comparison(text, orMore[1] ? { '>=': '<', '<=': '>' }[op] : op, orMore[2], orMore[3]);
+            }
+
+            // Time window: "in the last X years/months"
+            const window = /\b(?:with)?in\s+the\s+last\s+(\d+)\s+(year|month|day)s?/.exec(text);
+            if (window) {
+                const op = /\b(?:no|not|never|without)\b/.test(text) ? 'not within' : 'within';
+                // An event keeps its own name: "no missed payments" is missed_payments. Bankruptcy is
+                // the only known field that is an event. "Customer missed a payment" is not about identity.
+                const known = this._guessField(text);
+                const event = known !== 'bankruptcyHistory' && (/\b(?:no|not|never|without)\s+([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text)
+                    || /^(.+?)\s+(?:with)?in\s+the\s+last/.exec(text));
+                return { op, field: event ? this._normaliseField(event[1].trim()) : known, window: { value: parseInt(window[1]), unit: window[2] } };
             }
 
             // Boolean negative: "not employed", "no bankruptcy", "without"
             const negBool = /(?:^|\s)(?:no|not|without|never|none)\s+([\w\s-]+?)(?:\s+in|\s+for|\s+within|\.|$)/.exec(text);
             if (negBool) {
                 return { op: 'not', field: this._normaliseField(negBool[1].trim()), value: true };
-            }
-
-            // Time window: "in the last X years/months"
-            const window = /\bin\s+the\s+last\s+(\d+)\s+(year|month|day)s?/.exec(text);
-            if (window) {
-                return { op: 'within', field: this._guessField(text), window: { value: parseInt(window[1]), unit: window[2] } };
             }
 
             // Equality: "is X" or "equals X"
@@ -114,16 +130,26 @@ Manual review required if:
             return null;
         },
 
+        _comparison(text, op, raw, inYears) {
+            const field = this._guessField(text);
+            return { op, field, value: this._amount(field, raw, inYears), unit: raw.includes('%') ? '%' : '' };
+        },
+
+        // Fields counted in months take a policy written in years times 12.
+        _amount(field, raw, inYears) {
+            return this._num(raw) * (inYears && field.endsWith('Months') ? 12 : 1);
+        },
+
         _guessField(t) {
             const low = t.toLowerCase();
             if (/dti|debt[\-\s]?to[\-\s]?income/i.test(low)) return 'dti';
             if (/credit\s+score|fico/i.test(low)) return 'creditScore';
+            if (/self[\s-]?employ/i.test(low)) return 'selfEmployedMonths';
             if (/employ(?:ed|ment)/i.test(low)) return 'employmentMonths';
-            if (/age|years?\s+old|18\+/i.test(low)) return 'age';
+            if (/\bage[ds]?\b|years?\s+old|18\+/i.test(low)) return 'age';
             if (/loan\s+amount|amount/i.test(low)) return 'loanAmount';
             if (/bankrupt(?:cy)?/i.test(low)) return 'bankruptcyHistory';
             if (/active\s+loan|application/i.test(low)) return 'activeApplications';
-            if (/self[\s-]?employ/i.test(low)) return 'selfEmployedMonths';
             if (/income|salary|earnings/i.test(low)) return 'income';
             if (/customer|kyc|identity/i.test(low)) return 'kycVerified';
             return 'condition';
@@ -138,47 +164,82 @@ Manual review required if:
         },
 
         // ===== Test case generator =====
+        // The value that just meets a rule, for example one more than "more than 3".
+        _meets(r) {
+            if (r.op === '<') return r.value - (r.unit === '%' ? 0.5 : 1);
+            if (r.op === '>') return r.value + 1;
+            if (r.op === 'between') return r.lo;
+            if (r.op === 'within') return true;
+            if (r.op === 'not within') return false;
+            return r.value;
+        },
+
+        // What the compiled rules decide for one applicant.
+        _decide(rules, input) {
+            const met = r => {
+                const v = input[r.field];
+                if (v === undefined) return null; // Not something these test applicants describe
+                if (r.op === 'within') return v === true;
+                if (r.op === 'not within') return v === false;
+                if (typeof v !== 'number') return null;
+                if (r.op === '<') return v < r.value;
+                if (r.op === '<=') return v <= r.value;
+                if (r.op === '>') return v > r.value;
+                if (r.op === '>=') return v >= r.value;
+                if (r.op === 'between') return v >= r.lo && v <= r.hi;
+                return null;
+            };
+            if (rules.some(r => (r.section === 'reject' && met(r)) || (r.section === 'approve' && met(r) === false))) return 'REJECT';
+            return rules.some(r => r.section === 'review' && met(r)) ? 'REVIEW' : 'APPROVE';
+        },
+
         _generateTestCases(rules, count) {
             const cases = [];
             const baselinePass = { dti: 30, creditScore: 720, employmentMonths: 12, age: 28, loanAmount: 10000, bankruptcyHistory: false, activeApplications: 1, selfEmployedMonths: 36, income: 60000, kycVerified: true };
+            // Move the baseline applicant inside any approval rule it would miss.
+            for (const r of rules) {
+                if (r.section === 'approve' && r.field in baselinePass && this._decide([r], baselinePass) === 'REJECT') baselinePass[r.field] = this._meets(r);
+            }
+            const add = (kind, label, change = {}) => {
+                const input = { ...baselinePass, ...change };
+                cases.push({ kind, label, expected: this._decide(rules, input), input });
+            };
+            // The first rule in a section that decides the case on its own.
+            const trigger = (section, decision) => rules
+                .filter(r => r.section === section && r.field in baselinePass)
+                .map(r => ({ [r.field]: this._meets(r) }))
+                .find(change => this._decide(rules, { ...baselinePass, ...change }) === decision);
 
-            // Baseline approve
-            cases.push({ kind: 'pass', label: 'Baseline approve', expected: 'APPROVE', input: { ...baselinePass } });
+            add('pass', `Baseline ${this._decide(rules, baselinePass).toLowerCase()}`);
+
+            // Reject and manual-review branches come first, so a short list still covers them
+            const reject = trigger('reject', 'REJECT');
+            if (reject) add('fail', 'Reject branch active', reject);
+            const review = trigger('review', 'REVIEW');
+            if (review) add('edge', 'Manual review required', review);
 
             // Edge cases (just on the boundary)
             for (const r of rules) {
                 if (r.section !== 'approve') continue;
-                if (r.op === '<' && r.field === 'dti') {
-                    cases.push({ kind: 'edge', label: 'DTI just under cap', expected: 'APPROVE', input: { ...baselinePass, dti: r.value - 0.5 } });
-                    cases.push({ kind: 'edge', label: 'DTI exactly at cap', expected: 'REJECT', input: { ...baselinePass, dti: r.value } });
-                    cases.push({ kind: 'fail', label: 'DTI 5% over cap',     expected: 'REJECT', input: { ...baselinePass, dti: r.value + 5 } });
+                if (['<', '<='].includes(r.op) && r.field === 'dti') {
+                    add('edge', 'DTI just under cap', { dti: r.value - 0.5 });
+                    add('edge', 'DTI exactly at cap', { dti: r.value });
+                    add('fail', 'DTI 5% over cap', { dti: r.value + 5 });
                 }
-                if (r.op === '>=' && r.field === 'creditScore') {
-                    cases.push({ kind: 'edge', label: 'Credit score at floor', expected: 'APPROVE', input: { ...baselinePass, creditScore: r.value } });
-                    cases.push({ kind: 'edge', label: 'Credit score 1 below', expected: 'REJECT', input: { ...baselinePass, creditScore: r.value - 1 } });
-                    cases.push({ kind: 'fail', label: 'Credit score 100 below', expected: 'REJECT', input: { ...baselinePass, creditScore: r.value - 100 } });
+                if (['>', '>='].includes(r.op) && r.field === 'creditScore') {
+                    add('edge', 'Credit score at floor', { creditScore: r.value });
+                    add('edge', 'Credit score 1 below', { creditScore: r.value - 1 });
+                    add('fail', 'Credit score 100 below', { creditScore: r.value - 100 });
                 }
-                if (r.op === '>=' && r.field === 'employmentMonths') {
-                    cases.push({ kind: 'edge', label: 'Employment exactly at floor', expected: 'APPROVE', input: { ...baselinePass, employmentMonths: r.value } });
-                    cases.push({ kind: 'fail', label: 'Employment 1 month under',     expected: 'REJECT', input: { ...baselinePass, employmentMonths: r.value - 1 } });
+                if (['>', '>='].includes(r.op) && r.field === 'employmentMonths') {
+                    add('edge', 'Employment exactly at floor', { employmentMonths: r.value });
+                    add('fail', 'Employment 1 month under', { employmentMonths: r.value - 1 });
                 }
                 if (r.op === 'between' && r.field === 'loanAmount') {
-                    cases.push({ kind: 'edge', label: 'Loan at minimum', expected: 'APPROVE', input: { ...baselinePass, loanAmount: r.lo } });
-                    cases.push({ kind: 'edge', label: 'Loan at maximum', expected: 'APPROVE', input: { ...baselinePass, loanAmount: r.hi } });
-                    cases.push({ kind: 'fail', label: 'Loan over maximum', expected: 'REJECT', input: { ...baselinePass, loanAmount: r.hi + 1 } });
+                    add('edge', 'Loan at minimum', { loanAmount: r.lo });
+                    add('edge', 'Loan at maximum', { loanAmount: r.hi });
+                    add('fail', 'Loan over maximum', { loanAmount: r.hi + 1 });
                 }
-            }
-
-            // Reject branch
-            const reject = rules.find(r => r.section === 'reject');
-            if (reject) {
-                cases.push({ kind: 'fail', label: 'Reject branch active', expected: 'REJECT', input: { ...baselinePass, bankruptcyHistory: true } });
-            }
-
-            // Manual-review branch
-            const review = rules.find(r => r.section === 'review');
-            if (review) {
-                cases.push({ kind: 'edge', label: 'Manual review required', expected: 'REVIEW', input: { ...baselinePass, loanAmount: 30000 } });
             }
 
             // Trim to requested count
@@ -198,7 +259,7 @@ Manual review required if:
                     section: r.section.toUpperCase(),
                     field: r.field,
                     op: r.op,
-                    value: r.op === 'between' ? `[${r.lo}, ${r.hi}]` : (r.value !== undefined ? r.value : ''),
+                    value: r.op === 'between' ? `[${r.lo}${r.unit || ''}, ${r.hi}${r.unit || ''}]` : r.window ? `${r.window.value} ${r.window.unit}${r.window.value === 1 ? '' : 's'}` : (r.value !== undefined ? r.value : ''),
                     raw: r.raw
                 })),
                 meta: {
@@ -223,8 +284,9 @@ Manual review required if:
             for (const r of parsed) (grouped[r.section] || []).push(r);
             const fmt = r => {
                 const f = r.field;
-                if (r.op === 'between') return `${f} in [${r.lo}, ${r.hi}]`;
+                if (r.op === 'between') return `${f} in [${r.lo}${r.unit || ''}, ${r.hi}${r.unit || ''}]`;
                 if (r.op === 'within') return `${f} occurred within last ${r.window.value} ${r.window.unit}(s)`;
+                if (r.op === 'not within') return `no ${f} within last ${r.window.value} ${r.window.unit}(s)`;
                 if (r.op === 'not') return `no ${f}`;
                 return `${f} ${r.op} ${r.value}${r.unit || ''}`;
             };

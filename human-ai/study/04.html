@@ -445,6 +445,7 @@
       color: var(--tertiary);
       background: transparent;
     }
+    [aria-pressed="true"] > .tag { color: inherit; }
     .tag-positive {
       border-color: var(--positive);
       color: var(--positive);
@@ -990,7 +991,7 @@
 
       <div class="chain-board">
         <div class="chain-svg-wrap">
-          <svg class="chain-svg" viewBox="0 0 920 356" role="img" aria-label="Four responsibility lanes showing handoffs between read-only agent, reviewer, operational owner, and action authoriser">
+          <svg class="chain-svg" viewBox="0 0 920 356" role="group" aria-label="Four responsibility lanes showing handoffs between read-only agent, reviewer, operational owner, and action authoriser">
             <!-- Lane backgrounds -->
             <rect x="0" y="10" width="920" height="76" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1" />
             <rect x="0" y="96" width="920" height="76" fill="var(--surface-container-low)" stroke="var(--outline-variant)" stroke-width="1" />

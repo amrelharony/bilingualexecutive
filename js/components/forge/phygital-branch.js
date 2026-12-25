@@ -66,26 +66,32 @@ document.addEventListener('alpine:init', () => {
 
                 // Workforce pivot — 3 R's (Retrain, Redeploy, Release)
                 const oldTellers = c.tellers;
-                const tellersAfter = Math.max(0, oldTellers - 2); // 2 fewer teller stations needed
-                const retrain = Math.ceil(oldTellers * 0.5);
-                const redeploy = Math.min(oldTellers - retrain, Math.ceil(oldTellers * 0.3));
-                const release = oldTellers - retrain - redeploy;
+                // The new zones replace two teller stations. Without a redesign, nothing changes.
+                const tellersAfter = chosen.length ? Math.max(0, oldTellers - 2) : oldTellers;
+                const pivot = chosen.length ? oldTellers : 0;
+                const retrain = Math.ceil(pivot * 0.5);
+                const redeploy = Math.min(pivot - retrain, Math.ceil(pivot * 0.3));
+                const release = pivot - retrain - redeploy;
 
                 // Branch financials projected
                 const oldAdvisoryVisitsPerDay = c.footfallDaily * (c.advisoryVisits / 100);
                 const newFootfall = c.footfallDaily * (1 + footfallLiftPct / 100);
                 const newAdvisoryVisits = newFootfall * Math.min(0.6, (c.advisoryVisits + advisoryLiftPct) / 100);
                 const advisoryRevenuePerVisit = 60; // calibrated heuristic
-                const advisoryAnnualRevenue = Math.round(newAdvisoryVisits * advisoryRevenuePerVisit * 250);
+                // Only the extra visits are a gain. The branch already earns the old ones.
+                const advisoryAnnualRevenue = Math.round((newAdvisoryVisits - oldAdvisoryVisitsPerDay) * advisoryRevenuePerVisit * 250);
 
                 const tellerSavingsAnnual = (oldTellers - tellersAfter) * 55000; // avg teller cost
                 const totalAnnualBenefit = advisoryAnnualRevenue + tellerSavingsAnnual;
-                const paybackMonths = totalCapex * 1000 / Math.max(1, totalAnnualBenefit / 12);
+                const paybackMonths = totalAnnualBenefit > 0 ? totalCapex * 1000 / (totalAnnualBenefit / 12) : Infinity;
 
                 let verdict, verdictColor;
                 if (totalRedesignSqFt > c.sqFt) {
                     verdict = 'INSUFFICIENT SPACE — remove zones or add ' + (totalRedesignSqFt - c.sqFt) + ' sq ft before investing.';
                     verdictColor = 'text-red-400';
+                } else if (!chosen.length) {
+                    verdict = 'NO REDESIGN YET — choose at least one zone';
+                    verdictColor = 'text-orange-400';
                 } else if (paybackMonths <= 12 && npsLift >= 25) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
                 else if (paybackMonths <= 24 && npsLift >= 15) { verdict = 'BUILDABLE — Apple-Store-Lite'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'EXPERIMENTAL — Pilot one branch first'; verdictColor = 'text-orange-400'; }
@@ -95,7 +101,7 @@ document.addEventListener('alpine:init', () => {
                     utilizationPct, npsLift, advisoryLiftPct, footfallLiftPct, txnReducePct,
                     oldTellers, tellersAfter, retrain, redeploy, release,
                     advisoryAnnualRevenue, tellerSavingsAnnual, totalAnnualBenefit,
-                    paybackMonths: Math.round(paybackMonths),
+                    paybackMonths: Number.isFinite(paybackMonths) ? Math.round(paybackMonths) : null, // null: it never pays back
                     verdict, verdictColor
                 };
 
@@ -131,7 +137,7 @@ document.addEventListener('alpine:init', () => {
 - **Verdict:** ${r.verdict}
 - **Total CapEx:** $${r.totalCapex}K
 - **Annual Benefit:** $${(r.totalAnnualBenefit / 1000).toFixed(0)}K (advisory uplift $${(r.advisoryAnnualRevenue / 1000).toFixed(0)}K + teller savings $${(r.tellerSavingsAnnual / 1000).toFixed(0)}K)
-- **Payback:** ${r.paybackMonths} months
+- **Payback:** ${r.paybackMonths === null ? 'none, the redesign adds no benefit' : r.paybackMonths + ' months'}
 - **NPS Lift:** ${r.npsLift} pts
 - **Footfall Lift:** ${r.footfallLiftPct}% • **Advisory Lift:** ${r.advisoryLiftPct}%
 

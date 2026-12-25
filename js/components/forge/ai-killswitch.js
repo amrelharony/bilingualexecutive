@@ -67,12 +67,14 @@ document.addEventListener('alpine:init', () => {
 
         runBuild() {
             const c = this.config;
+            const hardStop = c.fallbackType === 'hard-stop'; // nothing serves decisions
+            const roles = this._roles(c);
 
             // Auto-trigger thresholds
             const triggers = [
-                { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: 'Auto-rollback to fallback within ' + c.slaMinutes + ' min', severity: 'CRITICAL' },
-                { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: 'Page on-call; degrade to fallback', severity: 'HIGH' },
-                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: 'Auto-rollback + open incident', severity: 'CRITICAL' },
+                { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: (hardStop ? 'Stop the model automatically within ' : 'Auto-rollback to fallback within ') + c.slaMinutes + ' min', severity: 'CRITICAL' },
+                { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: hardStop ? 'Page on-call; refuse new decisions' : 'Page on-call; degrade to fallback', severity: 'HIGH' },
+                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: (hardStop ? 'Stop the model automatically' : 'Auto-rollback') + ' + open incident', severity: 'CRITICAL' },
                 { id: 'fairness',  label: 'Fairness Delta',      cond: `Demographic-parity delta > ${c.fairnessDeltaCeiling}`, action: 'Hard-stop; notify Compliance + ' + c.modelCommittee, severity: 'CRITICAL' },
                 { id: 'volume',    label: 'Anomalous Volume',    cond: 'Inference volume ±3σ from baseline for 10 min', action: 'Page on-call; investigate before rollback', severity: 'MEDIUM' }
             ];
@@ -88,13 +90,13 @@ document.addEventListener('alpine:init', () => {
 
             // Rollback runbook steps
             const steps = [
-                { n: 1, t: 'Cut traffic',       d: `Route 100% to fallback (${c.fallbackType}). Confirm via dashboard within 60 seconds.` },
+                { n: 1, t: 'Cut traffic',       d: (hardStop ? 'Stop the model and refuse all new decisions.' : `Route 100% to fallback (${c.fallbackType}).`) + ' Confirm via dashboard within 60 seconds.' },
                 { n: 2, t: 'Freeze model',      d: 'Mark model as DISABLED in registry. Block re-deployment by anyone but the kill-roles.' },
                 { n: 3, t: 'Snapshot evidence', d: 'Capture last 24 h of inputs/outputs/explanations to immutable storage. Hash + sign.' },
-                { n: 4, t: 'Notify',            d: `Page ${c.manualKillRoles.join(', ')}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
+                { n: 4, t: 'Notify',            d: `Page ${roles}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
                 { n: 5, t: 'Investigate',       d: 'Compare drift / fairness / FPR diagnostics vs. baseline. Identify scope: model, data, infrastructure.' },
                 { n: 6, t: 'Customer comms',    d: 'If decisions impacted customers in last 30 days, draft remediation list and proactive outreach.' },
-                { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) leave on fallback indefinitely.' },
+                { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) ' + (hardStop ? 'keep refusing decisions until a replacement is approved.' : 'leave on fallback indefinitely.') },
                 { n: 8, t: 'Post-mortem',       d: 'Blameless post-mortem within 14 days. Update this runbook with new triggers learned.' }
             ];
 
@@ -103,16 +105,18 @@ document.addEventListener('alpine:init', () => {
 
             // Control plane diagram description
             const controlPlane = [
-                'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
+                hardStop ? 'TRAFFIC SWITCH (feature flag) → sends decisions to the model or refuses them'
+                    : 'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
                 'METRICS COLLECTOR → publishes drift, FPR, latency, fairness metrics every 60s',
                 'ALERTING RULES → auto-trigger thresholds wired to PagerDuty + Slack #model-' + c.modelName,
-                'KILL ENDPOINT (auth-gated) → callable only by ' + c.manualKillRoles.join(', ') + ' via signed kill order',
+                'KILL ENDPOINT (auth-gated) → callable only by ' + roles + ' via signed kill order',
                 'EVIDENCE STORE → immutable ledger of all kill events, snapshots, regulator notices',
-                'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
+                hardStop ? 'HARD STOP → the refusal message must be live and load-tested at 110% peak'
+                    : 'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
             ];
 
             this.result = {
-                config: { ...c },
+                config: { ...c, manualKillRoles: [...c.manualKillRoles] },
                 triggers, manualTriggers, steps, regulatorTemplate, controlPlane
             };
 
@@ -124,6 +128,10 @@ document.addEventListener('alpine:init', () => {
             } catch (_) {}
         },
 
+        _roles(c) {
+            return c.manualKillRoles.join(', ') || '[no kill role chosen yet]';
+        },
+
         _buildRegulatorTemplate(c) {
             return `[BANK NAME] — Preliminary Model Incident Notification (Article XX, ${c.jurisdiction})
 
@@ -133,7 +141,7 @@ Date: [DD-MMM-YYYY HH:MM]
 Model: ${c.modelName} (${c.decisionClass})
 
 1. WHAT HAPPENED
-On [DATE] at [TIME], an automated kill-switch fired on ${c.modelName} based on the following trigger(s): [TRIGGER NAME, THRESHOLD CROSSED]. The model has been taken offline; traffic is being served by ${c.fallbackType}.
+On [DATE] at [TIME], an automated kill-switch fired on ${c.modelName} based on the following trigger(s): [TRIGGER NAME, THRESHOLD CROSSED]. The model has been taken offline; ${c.fallbackType === 'hard-stop' ? 'new decisions are refused' : 'traffic is being served by ' + c.fallbackType}.
 
 2. CUSTOMER IMPACT
 Estimated number of affected customers in the last 30 days: [N].
@@ -144,7 +152,7 @@ We are conducting a customer-by-customer review and will commence outreach withi
 [Drift / Data quality / Adversarial input / Other] — full RCA within 14 days.
 
 4. INTERIM CONTROLS
-${c.fallbackType} is now serving 100% of decisions. ${c.modelCommittee} is convened. No re-deployment without their unanimous approval.
+${c.fallbackType === 'hard-stop' ? 'New decisions are refused until the investigation ends.' : c.fallbackType + ' is now serving 100% of decisions.'} ${c.modelCommittee} is convened. No re-deployment without their unanimous approval.
 
 5. NEXT TOUCH-POINT
 We will provide a written update within [N] working days, and a complete incident report within 30 days.
@@ -164,7 +172,7 @@ We will provide a written update within [N] working days, and a complete inciden
 Model: ${r.config.modelName}
 Decision class: ${r.config.decisionClass} (criticality: ${r.config.criticality})
 Fallback: ${r.config.fallbackType}
-Auth roles for manual kill: ${r.config.manualKillRoles.join(', ')}
+Auth roles for manual kill: ${this._roles(r.config)}
 Regulator notification required: ${r.config.regulatorNotify ? 'YES (' + r.config.jurisdiction + ')' : 'NO'}
 
 ### Auto-Triggers
@@ -195,7 +203,7 @@ TONE: Senior risk officer. Specific. Cite real incidents where useful. End with:
 
 Decision Class: ${r.config.decisionClass} | Criticality: ${r.config.criticality}
 Fallback: ${r.config.fallbackType}
-Authorized Kill Roles: ${r.config.manualKillRoles.join(', ')}
+Authorized Kill Roles: ${this._roles(r.config)}
 Quorum SLA: ${r.config.slaMinutes} min
 
 ## Auto-Triggers

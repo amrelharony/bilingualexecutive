@@ -206,6 +206,7 @@ TONE: Clear, empathetic, zero condescension. Think bilingual diplomat who bridge
 
         reset() {
             window.ForgeRuns?.cancel(this);
+            window.StorageHelpers?.clear('forge_jargon');
             this.inputs = { techTerm: '', businessTranslation: '', context: '', example: '', miscommunicationRisk: 3 };
             this.terms = [];
             this.searchQuery = '';

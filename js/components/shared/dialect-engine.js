@@ -55,10 +55,14 @@
 
         const lower = trimmed.toLowerCase();
 
+        // Whole words only, or "Android" would count as ROI. A plural still counts.
+        const escaped = v => v.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const has = v => new RegExp('(^|[^a-z0-9])' + escaped(v) + 's?(?![a-z0-9])').test(lower);
+
         // Vocab hits — how many archetype-specific terms appear in original
-        const hits = arch.vocab.filter(v => lower.includes(v.toLowerCase()));
+        const hits = arch.vocab.filter(has);
         const hitRatio = hits.length / arch.vocab.length;
-        const misses = arch.vocab.filter(v => !lower.includes(v.toLowerCase())).slice(0, 3);
+        const misses = arch.vocab.filter(v => !has(v)).slice(0, 3);
 
         // Dialect framing — append a per-archetype "frame" sentence
         const framing = {
@@ -70,7 +74,8 @@
 
         const fidelity = Math.round(40 + hitRatio * 60);
         const fearKeywords = arch.fears.toLowerCase().split(/[,\s]+/).filter(w => w.length > 3);
-        const threatHits = fearKeywords.filter(f => lower.includes(f)).length;
+        // A fear counts from the start of a word: "regulatory" is one, "defines" is not a fine.
+        const threatHits = fearKeywords.filter(f => new RegExp('(^|[^a-z0-9])' + escaped(f)).test(lower)).length;
         const threatCoverage = Math.min(100, Math.round((threatHits / Math.max(1, fearKeywords.length)) * 100 + 30));
         const winProb = Math.round((fidelity * 0.55) + (threatCoverage * 0.45));
 

@@ -1,4 +1,25 @@
 document.addEventListener('alpine:init', () => {
+    const decision = '[data-sim-choice],[data-sim-option],[data-sim-record],[data-sim-advance]';
+    // A double click is one decision. Games advance at once, so its second
+    // click would answer the next question before the visitor has read it.
+    // The time between clicks decides. Browsers count quick single presses on one spot
+    // as double clicks too, and pressing the same button every week is normal play.
+    let last = { time: -Infinity };
+    document.addEventListener('click', event => {
+        const button = event.target.closest?.('button');
+        if (!event.detail || !button?.closest('[x-sim-stage],.omar-sim')) return; // Enter and Space have detail 0
+        const decides = button.matches(decision);
+        // Only a second press on the same spot is a double click. Right after a decision
+        // it may press nothing there, "Play Again" on the result included.
+        if ((decides || last.decides) && event.timeStamp - last.time < 300 &&
+            Math.hypot(event.clientX - last.x, event.clientY - last.y) < 40) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        last = { time: event.timeStamp, x: event.clientX, y: event.clientY, decides };
+    }, true);
+
     // Each game supplies only the state that advances its decision, never a ticking timer.
     Alpine.directive('sim-stage', (panel, { expression }, { evaluateLater, effect, cleanup }) => {
         const readStage = evaluateLater(expression);
@@ -50,7 +71,7 @@ document.addEventListener('alpine:init', () => {
         const visible = node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
         const firstVisible = (root, selector) => [...root.querySelectorAll(selector)].find(visible);
         const remember = event => {
-            if (event.type === 'submit' || event.target.closest('[data-sim-choice],[data-sim-option],[data-sim-record],[data-sim-advance]')) {
+            if (event.type === 'submit' || event.target.closest(decision)) {
                 completed = window.captureBookToolResult(panel);
             }
         };

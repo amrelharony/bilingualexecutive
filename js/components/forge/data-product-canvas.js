@@ -124,7 +124,7 @@ document.addEventListener('alpine:init', () => {
                 maturity, readiness, consumerValue, consumers, criticality,
                 consumerList, qualityCheckList, schemaFieldCount: schemaLines.length,
                 contractText, gaps,
-                readinessLabel: readiness >= 80 ? 'READY TO PUBLISH' : readiness >= 50 ? 'DRAFT' : 'INCOMPLETE'
+                readinessLabel: readiness >= 80 && contractCompleteness === 100 ? 'READY TO PUBLISH' : readiness >= 50 ? 'DRAFT' : 'INCOMPLETE'
             };
 
             if (window.StorageHelpers) window.StorageHelpers.save('dataProductCanvas', this.result);
@@ -133,7 +133,7 @@ document.addEventListener('alpine:init', () => {
         _buildContract(inp, tier, consumers, schema, checks) {
             let c = '=== DATA PRODUCT CONTRACT ===\n';
             c += `Product: ${inp.productName || '[TBD]'} | Owner: ${inp.domainOwner || '[TBD]'}\n`;
-            c += `SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toISOString().split('T')[0]}\n\n`;
+            c += `SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toLocaleDateString('en-CA')}\n\n`;
             c += `--- SLOs ---\nAvailability: ${inp.sloAvailability}% | Completeness: ${inp.sloCompleteness}% | Accuracy: ${inp.sloAccuracy}%\n\n`;
             c += `--- Consumers (${inp.consumerCount}) • ${consumers.length} named ---\n${consumers.map((v, i) => `${i + 1}. ${v}`).join('\n') || '(None)'}\n\n`;
             c += `--- Schema (${schema.length} fields) ---\n${schema.map(s => `  ${s}`).join('\n') || '(Not defined)'}\n\n`;

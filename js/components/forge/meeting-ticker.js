@@ -51,12 +51,17 @@ document.addEventListener('alpine:init', () => {
             this.active = true;
             this.paused = false;
             
-            // Update every second
+            // Update every second. Count the real time since the last tick, because
+            // a browser slows the timer of a hidden tab to about one tick a minute.
+            let last = Date.now();
             this.interval = setInterval(() => {
-                this.elapsedSeconds++;
+                const now = Date.now();
+                const seconds = (now - last) / 1000;
+                last = now;
+                this.elapsedSeconds += seconds;
                 // Calculate cost per second based on current settings
                 const costPerSecond = this.burnRatePerMinute / 60;
-                this.currentCost += costPerSecond;
+                this.currentCost += costPerSecond * seconds;
             }, 1000);
         },
 
@@ -78,7 +83,7 @@ document.addEventListener('alpine:init', () => {
         // Helper to format time (MM:SS)
         formatTime() {
             const mins = Math.floor(this.elapsedSeconds / 60);
-            const secs = this.elapsedSeconds % 60;
+            const secs = Math.floor(this.elapsedSeconds % 60);
             return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
         }
     }));

@@ -145,7 +145,7 @@ test('The author page connects each series to a single author and points to curr
   assert.equal(volume2.alternativeHeadline, 'Who Invited AI to the Standup?')
   for (const work of [...comics.hasPart,...profile.mentions.filter(n=>n['@type']==='Book')]) {
     assert.equal(work.author['@id'],person)
-    assert.ok(src.includes('href="'+work.url.replace(root,'/')+'"'),work.url)
+    assert.ok(src.includes('href="'+work.url.replace(root,'../')+'"'),work.url)
   }
   for (const link of [portfolio+'books',portfolio+'speaking#sessions',community,podcast.url,podcast.sameAs]) {
     assert.ok(src.includes('href="'+link+'"'),link)

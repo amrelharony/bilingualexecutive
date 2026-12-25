@@ -53,10 +53,10 @@ document.addEventListener('alpine:init', () => {
             const regulatoryMoat = getScore('Regulatory Moat');
 
             // Computed interdependent metrics
-            const networkEffectScore = Math.round((apiOpenness * ecosystemPartners) / 10 * 100) / 100;
-            const platformLockIn = Math.round((1 - dataPortability / 5) * (1 - switchingCosts / 5) * 100 * 10) / 10;
+            const networkEffectScore = Math.round((apiOpenness * ecosystemPartners) / 5 * 100) / 100;
+            const platformLockIn = Math.round((1 - dataPortability / 5) * (switchingCosts / 5) * 100 * 10) / 10;
             // Note: low platformLockIn = customers can leave easily = high displacement risk
-            const displacementRisk = Math.round(platformLockIn * (1 - regulatoryMoat / 5) * 10) / 10;
+            const displacementRisk = Math.round((100 - platformLockIn) * (1 - regulatoryMoat / 5) * 10) / 10;
 
             const analyzed = this.dimensions.map(d => {
                 const score = Math.max(1, Math.min(5, parseInt(d.score) || 3));
@@ -129,9 +129,9 @@ document.addEventListener('alpine:init', () => {
 - **Platform Displacement Score:** ${r.displacementScore}/100
 - **Risk Tier:** ${r.tier}
 - **Assessment:** ${r.tierDescription}
-- **Network Effect Score:** ${r.networkEffectScore}/5 (API Openness x Ecosystem Partners / 10)
+- **Network Effect Score:** ${r.networkEffectScore}/5 (API Openness x Ecosystem Partners / 5)
 - **Platform Lock-In:** ${r.platformLockIn}% (low = customers leave easily)
-- **Displacement Risk Index:** ${r.displacementRisk} (lock-in x regulatory gap)
+- **Displacement Risk Index:** ${r.displacementRisk} ((100 - lock-in) x regulatory gap)
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} Displacement risk ${this.historyTrend.label}` : ''}
 
 ## DIMENSION SCORES
@@ -145,14 +145,14 @@ ${benchLines}
 ${weakDims || 'None identified'}
 
 ## COMPUTED METRICS EXPLANATION
-- Network Effect = (API Openness x Ecosystem Partners) / 10 = ${r.networkEffectScore}
-- Platform Lock-In = (1 - DataPortability/5) x (1 - SwitchingCosts/5) x 100 = ${r.platformLockIn}%
-- Displacement Risk = Lock-In x (1 - RegulatoryMoat/5) = ${r.displacementRisk}
+- Network Effect = (API Openness x Ecosystem Partners) / 5 = ${r.networkEffectScore}
+- Platform Lock-In = (1 - DataPortability/5) x (SwitchingCosts/5) x 100 = ${r.platformLockIn}%
+- Displacement Risk = (100 - Lock-In) x (1 - RegulatoryMoat/5) = ${r.displacementRisk}
 
 ## MISSION
 1. ${r.biggestThreat.name} outscores you by ${r.biggestThreat.avgDelta} points on average. Analyze specifically which dimensions ${r.biggestThreat.name} dominates and what your bank must do to close each gap.
-2. Your network effect score is ${r.networkEffectScore}/5. Propose 3 non-financial services to embed that would increase this to 3.5+.
-3. Platform lock-in is only ${r.platformLockIn}%. Design 3 value-added features that increase switching costs WITHOUT harming customer experience.
+2. Your network effect score is ${r.networkEffectScore}/5. ${r.networkEffectScore < 3.5 ? 'Propose 3 non-financial services to embed that would increase this to 3.5+.' : 'It already meets the 3.5 target. Propose 3 non-financial services to embed that would defend it.'}
+3. Platform lock-in is ${r.platformLockIn}%. Design 3 value-added features that increase switching costs WITHOUT harming customer experience.
 4. Should this bank pursue a "become the super-app" strategy or a "best-in-class niche" strategy? Argue both sides with financial projections.
 
 TONE: Platform economics expert, strategic, forward-looking.`;

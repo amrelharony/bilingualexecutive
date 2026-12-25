@@ -45,6 +45,8 @@ browser makes a single request instead of ~177.
 **Both `dist/*` files are committed** so the site stays styled and functional on
 pure-static hosts that don't run a build (e.g. the GitHub Pages mirror). Rebuild and
 commit them after changing markup/classes, the Tailwind config, or any `js/**` file.
+The mirror keeps the site in a folder, so pages reach their files and each other with
+relative addresses (`../assets/…`, not `/assets/…`).
 On Vercel, `npm run build` runs automatically (`buildCommand` in `vercel.json`), so
 production always gets fresh artifacts.
 
@@ -136,6 +138,7 @@ works even with no key configured (KB-only mode, zero cost).
 | `CHAT_DAILY_PER_IP` | no | `25` | Max chat requests per IP per day. |
 | `CHAT_DAILY_GLOBAL` | no | `500` | Max chat requests across all users per day (cost ceiling). |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` | no | app's public values | Used by the rate-limit RPC. |
+| `SUPABASE_SERVICE_ROLE_KEY` | after the lock below | public key | Secret. Counts chat questions once only the server may do so. Set it in Vercel and never in the repository. |
 
 > Note: setting env vars through the plugin-wrapped `vercel env add` CLI has stored **empty**
 > values here — prefer the Vercel dashboard or REST API, and verify the stored value.
@@ -145,3 +148,15 @@ works even with no key configured (KB-only mode, zero cost).
 `/api/chat` calls the Supabase RPC `chat_rate_check` (a `SECURITY DEFINER` function backed by the
 `chat_usage` table). Apply `supabase/migrations/20260531120000_chat_rate_limit.sql`. Without it,
 rate-limiting fails open (chat still works, but the per-IP/global caps aren't enforced).
+
+Anyone can call that function with the public key and use up the day's questions for every reader.
+To close it, set `SUPABASE_SERVICE_ROLE_KEY` in Vercel, redeploy, and only then run
+`supabase/lock_chat_counter.sql` by hand in the SQL editor. In the other order the limits stop working,
+so the file stays outside the migrations folder, where `supabase db push` would run it too early.
+
+### Guestbook and team access
+
+Deploy the site first, then apply `supabase/migrations/20261224100000_repair_guestbook_and_team_access.sql`.
+The site works with the database before and after it. A page left open from an older version cannot read
+the guestbook afterwards until it is reloaded. `scripts/test-guestbook-team-db.sql` checks the result on a
+test database.

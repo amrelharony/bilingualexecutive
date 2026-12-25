@@ -89,6 +89,10 @@ document.addEventListener('alpine:init', () => {
             const exposure = maxFine * (1 - (i.dataGovernance / 100)); // Better gov reduces prob
 
             this.analysis = {
+                // The sliders can move after the run, so keep what this result was based on
+                legacyScore: i.legacyScore,
+                dataGovernance: i.dataGovernance,
+                multiplier: legacyMult * govMult,
                 cost: Math.round(estCost),
                 exposure: Math.round(exposure),
                 timeline: Math.round(12 * legacyMult), // Months
@@ -110,14 +114,14 @@ document.addEventListener('alpine:init', () => {
 We are preparing for **${r.name}** (${r.focus}).
 - **Estimated Implementation Cost:** $${a.cost.toLocaleString()}
 - **Timeline:** ${a.timeline} Months
-- **Technical Complexity:** ${a.complexity} (Due to ${this.inputs.legacyScore}% Legacy Debt).
+- **Technical Complexity:** ${a.complexity} (Due to ${a.legacyScore}% Legacy Debt).
 
 ## THE "BLAST RADIUS" (IMPACTED SYSTEMS)
 ${sysList}
 
 ## YOUR MISSION
 Draft a **Compliance Roadmap** for the Board.
-1. **The Gap Analysis:** Explain why our current setup (Low Data Governance, High Legacy) makes compliance with ${r.name} specifically difficult.
+1. **The Gap Analysis:** Explain why our current setup (${a.dataGovernance}% Data Governance, ${a.legacyScore}% Legacy Debt) makes compliance with ${r.name} specifically difficult.
 2. **The "Must-Do" Projects:** Define the top 3 technical initiatives we must fund immediately to avoid the fine exposure of ~$${(a.exposure/1000000).toFixed(1)}M.
 3. **The Opportunity:** How can we use this mandatory spend to actually modernize the bank (e.g. "Use DORA to finally move to Cloud")?
 

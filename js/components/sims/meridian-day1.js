@@ -306,6 +306,7 @@ document.addEventListener('alpine:init', () => {
             else if (earlyEnd === 'morale') ending = 'Quick Exit';
             else if (earlyEnd === 'tech') ending = 'Technical Collapse';
             else if (p >= 60 && t >= 60 && m >= 60) ending = 'Transformation Hero';
+            else if (t < 30) ending = 'Technical Collapse';
             else if (p >= 50 && t < 40) ending = 'Slow Burn';
             else if (p < 30) ending = 'Political Casualty';
             else if (m < 30) ending = 'Quick Exit';

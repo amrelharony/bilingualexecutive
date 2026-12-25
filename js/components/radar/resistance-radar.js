@@ -48,7 +48,9 @@ document.addEventListener('alpine:init', () => {
             const avg = (q1 + q2 + q3 + q4) / 4;
             if (q1 < 2.5 && q2 > 3) return 'Defender';
             if (q3 < 2 && q1 < 3) return 'Burned Veteran';
-            if (q2 < 2 && q4 > 3) return 'Gatekeeper';
+            // Blocking, hoarding or undermining is resistance, however the other answers average out.
+            if (q2 < 2) return 'Gatekeeper';
+            if (q1 < 2.5 || q4 < 2.5) return 'Defender';
             if (avg > 3.5) return 'Ally';
             return 'Neutral';
         },

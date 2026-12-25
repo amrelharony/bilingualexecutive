@@ -209,6 +209,7 @@ TONE: Strategic, systems-thinking, obsessed with compounding effects. Think Amaz
 
         reset() {
             window.ForgeRuns?.cancel(this);
+            window.StorageHelpers?.clear('forge_flywheel');
             this.inputs = { nodeName: '' };
             this.nodes = [];
             this.links = [];

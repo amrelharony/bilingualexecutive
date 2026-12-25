@@ -176,9 +176,9 @@ document.addEventListener('alpine:init', () => {
             this.metrics.morale = Math.max(0, Math.min(100, this.metrics.morale + option.effects.morale));
             this.metrics.futureResilience = Math.max(0, Math.min(100, this.metrics.futureResilience + option.effects.futureResilience));
 
-            // Compound tech debt from hack fix
+            // Tech debt is counted in hours of later work, not outage minutes: it costs resilience
             if (option.techDebt) {
-                this.metrics.recoveryTime += option.techDebt;
+                this.metrics.futureResilience = Math.max(0, this.metrics.futureResilience - 10);
                 this.choiceFlags.techDebt = option.techDebt;
             }
 

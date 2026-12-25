@@ -154,7 +154,7 @@
 
         if (benchmarks && benchmarks.length) {
             datasets.push({
-                label: (opts && opts.benchmarkLabel) || 'Industry Avg',
+                label: (opts && opts.benchmarkLabel) || 'Target',
                 data: benchmarks,
                 backgroundColor: 'rgba(179, 133, 72, 0.08)',
                 borderColor: CHART_COLORS.accent2,
@@ -210,6 +210,17 @@
         return true;
     }
 
+    // A second scale on the right, for a series measured in another unit
+    function _rightAxis(y1) {
+        return {
+            position: 'right',
+            beginAtZero: true,
+            title: { display: !!(y1.title && y1.title.text), text: y1.title && y1.title.text, color: chartLabelColor, font: BASE_FONT },
+            ticks: { color: chartLabelColor, font: { size: 10 } },
+            grid: { drawOnChartArea: false },
+        };
+    }
+
     function renderBarChart(canvasId, labels, datasets, existing, opts) {
         existing = destroyIfExists(existing);
         const ctx = document.getElementById(canvasId);
@@ -230,6 +241,7 @@
                 borderColor: 'transparent',
                 borderRadius: 4,
                 barPercentage: 0.7,
+                ...(opts && opts.y1 && ds.yAxisID ? { yAxisID: ds.yAxisID } : {}),
             };
         });
 
@@ -254,9 +266,11 @@
                     y: {
                         stacked: !!stacked,
                         max: (opts && opts.yMax) || undefined,
-                        ticks: { color: chartLabelColor, font: { size: 10 } },
+                        // Each bar of a horizontal chart keeps its name, however many there are
+                        ticks: { color: chartLabelColor, font: { size: 10 }, ...(horizontal ? { autoSkip: false } : {}) },
                         grid: { color: chartGridColor },
                     },
+                    ...(opts && opts.y1 ? { y1: _rightAxis(opts.y1) } : {}),
                 },
             },
         });
@@ -268,7 +282,7 @@
      * @param {string[]} labels
      * @param {Array<{label, data, color, dashed}>} datasets
      * @param {Chart|null} existing
-     * @param {object} opts - { yMin, yMax, fill }
+     * @param {object} opts - { yMin, yMax, y1, fill }
      * @returns {Chart}
      */
     function renderLineChart(canvasId, labels, datasets, existing, opts) {
@@ -290,6 +304,7 @@
                 pointRadius: 3,
                 pointBackgroundColor: ds.color || colors[i % colors.length],
                 fill: !!(opts && opts.fill),
+                ...(opts && opts.y1 && ds.yAxisID ? { yAxisID: ds.yAxisID } : {}),
             };
         });
 
@@ -306,11 +321,13 @@
                 scales: {
                     x: { ticks: { color: chartLabelColor, font: { size: 10 } }, grid: { color: chartGridColor } },
                     y: {
+                        beginAtZero: !!(opts && opts.y1),
                         min: (opts && opts.yMin) || undefined,
                         max: (opts && opts.yMax) || undefined,
                         ticks: { color: chartLabelColor, font: { size: 10 } },
                         grid: { color: chartGridColor },
                     },
+                    ...(opts && opts.y1 ? { y1: _rightAxis(opts.y1) } : {}),
                 },
             },
         });
@@ -340,9 +357,11 @@
         const id = _resolveId(canvasOrId);
         const labels = (data && data.labels) || [];
         const ds = ((data && data.datasets) || []).map(function (d) {
-            return { label: d.label, data: d.data, color: d.backgroundColor || d.borderColor || d.color };
+            return { label: d.label, data: d.data, color: d.backgroundColor || d.borderColor || d.color, yAxisID: d.yAxisID };
         });
-        const opts = {};
+        const scales = (data && data.options && data.options.scales) || {};
+        const opts = scales.y1 ? { y1: scales.y1 } : {};
+        if ((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked)) opts.stacked = true;
         if (title) opts.title = title;
         return renderBarChart(id, labels, ds, null, opts);
     }

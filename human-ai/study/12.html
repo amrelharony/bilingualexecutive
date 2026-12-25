@@ -876,7 +876,7 @@ input[type="number"] {
       </div>
 
       <div class="chart-stage" id="waterfall-container">
-        <svg id="waterfall-svg" class="svg-chart" viewBox="0 0 860 320" role="img" aria-label="Effort bridge waterfall from 1,500 baseline minutes to 1,260 pilot minutes"></svg>
+        <svg id="waterfall-svg" class="svg-chart" viewBox="0 0 860 320" role="group" aria-label="Effort bridge waterfall from 1,500 baseline minutes to 1,260 pilot minutes"></svg>
       </div>
 
       <div class="detail-panel" id="waterfall-detail" aria-live="polite"></div>
@@ -992,7 +992,7 @@ input[type="number"] {
         </div>
       </div>
 
-      <div class="table-wrap">
+      <div class="table-wrap" role="region" tabindex="0" aria-label="Table, scrolls sideways">
         <table class="dossier-table" id="alt-table"></table>
       </div>
 
@@ -1067,7 +1067,7 @@ input[type="number"] {
             </label>
             <div class="control-row">
               <input type="range" id="slider-cases" min="40" max="2000" step="20" value="40" aria-label="Eligible cases slider" oninput="syncCasesFromSlider(this.value)">
-              <input type="number" id="input-cases" min="40" max="5000" step="10" value="40" oninput="syncCasesFromNumber(this.value)">
+              <input type="number" id="input-cases" min="40" max="5000" step="10" value="40" oninput="syncCasesFromNumber(this.value)" onchange="syncSimInputsToState()">
             </div>
           </div>
 
@@ -1078,7 +1078,7 @@ input[type="number"] {
             </label>
             <div class="control-row">
               <input type="range" id="slider-review-delta" min="-5" max="15" step="0.5" value="0" aria-label="Agent review shift slider" oninput="syncReviewFromSlider(this.value)">
-              <input type="number" id="input-review-delta" min="-10" max="30" step="0.5" value="0" oninput="syncReviewFromNumber(this.value)">
+              <input type="number" id="input-review-delta" min="-10" max="30" step="0.5" value="0" oninput="syncReviewFromNumber(this.value)" onchange="syncSimInputsToState()">
             </div>
           </div>
 
@@ -1089,7 +1089,7 @@ input[type="number"] {
             </label>
             <div class="control-row">
               <input type="range" id="slider-fixed-min" min="180" max="780" step="30" value="300" aria-label="Monitoring and recovery minutes slider" oninput="syncFixedMinFromSlider(this.value)">
-              <input type="number" id="input-fixed-min" min="0" max="2000" step="30" value="300" oninput="syncFixedMinFromNumber(this.value)">
+              <input type="number" id="input-fixed-min" min="0" max="2000" step="30" value="300" oninput="syncFixedMinFromNumber(this.value)" onchange="syncSimInputsToState()">
             </div>
           </div>
 
@@ -1100,7 +1100,7 @@ input[type="number"] {
             </label>
             <div class="control-row">
               <input type="range" id="slider-platform-fee" min="0" max="1000" step="12.5" value="12.5" aria-label="Platform fee slider" oninput="syncFeeFromSlider(this.value)">
-              <input type="number" id="input-platform-fee" min="0" max="5000" step="12.5" value="12.5" oninput="syncFeeFromNumber(this.value)">
+              <input type="number" id="input-platform-fee" min="0" max="5000" step="12.5" value="12.5" oninput="syncFeeFromNumber(this.value)" onchange="syncSimInputsToState()">
             </div>
           </div>
 
@@ -1111,7 +1111,7 @@ input[type="number"] {
             </label>
             <div class="control-row">
               <input type="range" id="slider-rate" min="40" max="150" step="5" value="75" aria-label="Planning hourly rate slider" oninput="syncRateFromSlider(this.value)">
-              <input type="number" id="input-rate" min="25" max="300" step="5" value="75" oninput="syncRateFromNumber(this.value)">
+              <input type="number" id="input-rate" min="25" max="300" step="5" value="75" oninput="syncRateFromNumber(this.value)" onchange="syncSimInputsToState()">
             </div>
             <div class="btn-row" style="margin-top: var(--space-xs);" role="group" aria-label="Comparison horizon windows">
               <button type="button" class="btn" id="hor-btn-1" onclick="setSimHorizon(1)">1 Window</button>

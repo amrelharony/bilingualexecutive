@@ -110,24 +110,28 @@ document.addEventListener('alpine:init', () => {
             const currentCost        = c.currentModel === 'tnm' ? tnmCost : (c.currentModel === 'fixed' ? fixedCost : outcomeCost);
             const switchSavingM      = c.currentModel === 'outcome' ? 0 : Math.round((currentCost - outcomeCost) * 100) / 100;
 
+            // Months of the penalty cap that the outages have used. No malus is never a crisis, even with a cap of 0.
+            const usesCap            = months => annualMalusM > 0 && annualMalusM >= monthlyCapM * months;
+            const malusCapUsedPct    = annualMalusM > 0 ? Math.round((annualMalusM / (monthlyCapM * 12)) * 100) : 0;
+
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if (bonusEligibility >= 100 && annualMalusM < monthlyCapM) {
+            if (bonusEligibility >= 100 && !usesCap(1)) {
                 verdict = 'WIN-WIN';
                 verdictTitle = 'Win-Win — vendor earns the full Bonus Pool, bank gets the savings.';
                 verdictDesc  = `KPI achievement ${weightedAchievement.toFixed(0)}%. Bonus paid $${bonusPaidM}M. Malus $${annualMalusM.toFixed(2)}M. Bank keeps $${bankKeepsM.toFixed(2)}M of automation savings.`;
                 action       = 'Lock in this contract structure for the next renewal. This is the Microsoft / Accenture Vested template (30% saved, 99.5% accuracy).';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
-            } else if (bonusEligibility >= 60 && annualMalusM < monthlyCapM * 6) {
+            } else if (bonusEligibility >= 60 && !usesCap(6)) {
                 verdict = 'CONTRACT WORKING';
                 verdictTitle = 'Contract working — vendor partially earning bonus, malus tolerable.';
                 verdictDesc  = `KPI achievement ${weightedAchievement.toFixed(0)}%. Bonus paid $${bonusPaidM}M of $${maxBonusPoolM.toFixed(2)}M max. Malus $${annualMalusM.toFixed(2)}M.`;
                 action       = 'Identify the lowest-scoring KPI. Hold a vendor QBR specifically about that metric. Adjust the weight only at next contract renewal.';
                 verdictColor = 'text-blue-400'; verdictBg = 'bg-blue-500/15 border-blue-500/40';
-            } else if (annualMalusM >= monthlyCapM * 6) {
+            } else if (usesCap(6)) {
                 verdict = 'STABILITY CRISIS';
-                verdictTitle = 'Stability Crisis — vendor is hitting the malus cap.';
-                verdictDesc  = `Annual malus $${annualMalusM.toFixed(2)}M, very close to the cap of $${(monthlyCapM * 12).toFixed(2)}M. The contract is bleeding.`;
+                verdictTitle = `Stability Crisis: outages have used ${malusCapUsedPct}% of the malus cap.`;
+                verdictDesc  = `Annual malus $${annualMalusM.toFixed(2)}M, against a yearly cap of $${(monthlyCapM * 12).toFixed(2)}M. The contract is bleeding.`;
                 action       = 'Trigger the contract\'s remediation clause. If the vendor cannot bring Sev-1 hours below 4/year, switch to a different vendor at next break clause.';
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
             } else {
@@ -141,7 +145,7 @@ document.addEventListener('alpine:init', () => {
             this.result = {
                 kpiResults, weightedAchievement, bonusEligibility,
                 annualValue, maxBonusPoolM, bonusPaidM,
-                monthlyFeeM, malusPerHrM, monthlyCapM, annualMalusM,
+                monthlyFeeM, malusPerHrM, monthlyCapM, annualMalusM, malusCapUsedPct,
                 savingsM, vendorKeepsM, bankKeepsM,
                 tnmCost, fixedCost, outcomeCost, vendorMargin, switchSavingM,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
@@ -193,7 +197,7 @@ ${r.verdictTitle}
 1. **Renewal stance** (3 sentences): Renew, renegotiate, or replace? Justify based on the bonus/malus performance.
 2. **The MS+Accenture parallel**: Briefly explain how Microsoft achieved 30% savings and 99.5% accuracy by letting Accenture KEEP the automation margin. What is the equivalent move here?
 3. **The KPI rebalance**: Identify the worst-performing KPI. Should you adjust the weight, or is the vendor unable to influence it? If the bank is the blocker, name the internal accountability.
-4. **The malus negotiation**: ${r.annualMalusM > r.monthlyCapM * 6 ? 'Vendor is hitting the malus cap. Either tighten the SLA or switch vendors at the break.' : 'Malus is tolerable; do not waste negotiation capital tightening it further.'}
+4. **The malus negotiation**: ${r.verdict === 'STABILITY CRISIS' ? 'Outages have used ' + r.malusCapUsedPct + '% of the malus cap. Either tighten the SLA or switch vendors at the break.' : 'Malus is tolerable; do not waste negotiation capital tightening it further.'}
 5. **Anti-pattern watch**: Name the failure mode where the bonus pool is "earned" because the bank quietly lowered the targets at last QBR.
 6. **Board ask**: Specify the one decision the board needs to make to unlock the Vested upside.
 

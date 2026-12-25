@@ -980,7 +980,7 @@
           <div class="control-field">
             <label for="sim-release-num">New Unique Packs / Day</label>
             <div class="dual-input">
-              <input type="range" id="sim-release-slider" min="2" max="20" step="1" value="12" oninput="syncReleaseFromSlider(this.value)">
+              <input type="range" aria-label="New Unique Packs / Day, slider" id="sim-release-slider" min="2" max="20" step="1" value="12" oninput="syncReleaseFromSlider(this.value)">
               <input type="number" id="sim-release-num" min="2" max="20" step="1" value="12" oninput="syncReleaseFromNumber(this.value)">
             </div>
           </div>
@@ -988,7 +988,7 @@
           <div class="control-field">
             <label for="sim-accept-num">Review Capacity (Packs / Day)</label>
             <div class="dual-input">
-              <input type="range" id="sim-accept-slider" min="2" max="20" step="1" value="8" oninput="syncAcceptFromSlider(this.value)">
+              <input type="range" aria-label="Review Capacity (Packs / Day), slider" id="sim-accept-slider" min="2" max="20" step="1" value="8" oninput="syncAcceptFromSlider(this.value)">
               <input type="number" id="sim-accept-num" min="2" max="20" step="1" value="8" oninput="syncAcceptFromNumber(this.value)">
             </div>
           </div>
@@ -996,7 +996,7 @@
           <div class="control-field">
             <label for="sim-return-num">Returned &amp; Reworked Share (%)</label>
             <div class="dual-input">
-              <input type="range" id="sim-return-slider" min="0" max="50" step="5" value="10" oninput="syncReturnFromSlider(this.value)">
+              <input type="range" aria-label="Returned &amp; Reworked Share (%), slider" id="sim-return-slider" min="0" max="50" step="5" value="10" oninput="syncReturnFromSlider(this.value)">
               <input type="number" id="sim-return-num" min="0" max="50" step="5" value="10" oninput="syncReturnFromNumber(this.value)">
             </div>
           </div>
@@ -1004,7 +1004,7 @@
           <div class="control-field">
             <label for="sim-opening-num">Opening Stock (Monday AM)</label>
             <div class="dual-input">
-              <input type="range" id="sim-opening-slider" min="0" max="24" step="2" value="0" oninput="syncOpeningFromSlider(this.value)">
+              <input type="range" aria-label="Opening Stock (Monday AM), slider" id="sim-opening-slider" min="0" max="24" step="2" value="0" oninput="syncOpeningFromSlider(this.value)">
               <input type="number" id="sim-opening-num" min="0" max="24" step="2" value="0" oninput="syncOpeningFromNumber(this.value)">
             </div>
           </div>
@@ -1870,7 +1870,7 @@
         sum.textContent = `Impossible exit count: exits (${totalExits}) exceed opening + arrivals (${totalSupply}). Check if returns were counted as separate completions.`;
       } else {
         const delta = closing - appState.fcOpening;
-        const deltaTxt = delta > 0 ? `Queue grew by +${delta}` : (delta < 0 ? `Queue shrank by ${delta}` : `Queue stayed flat`);
+        const deltaTxt = delta > 0 ? `Queue grew by +${delta}` : (delta < 0 ? `Queue shrank by ${-delta}` : `Queue stayed flat`);
         box.style.borderLeftColor = delta > 0 ? `var(--warning)` : `var(--positive)`;
         sum.textContent = `Reconciled Closing Stock: ${closing} items (${deltaTxt})`;
       }

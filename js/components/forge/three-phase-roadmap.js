@@ -84,7 +84,9 @@ document.addEventListener('alpine:init', () => {
             });
 
             // Coherence score: balance of investment, confidence drop-off, bet count
-            const investBalance = 100 - Math.abs(totalPct - 100);
+            // Investment balance: 100 at the 70/20/10 split, minus every point in the wrong phase, left over or overspent.
+            const misplaced = this.phases.reduce((s, p, i) => s + Math.abs(Number(p.investmentPct) - [70, 20, 10][i]), 0);
+            const investBalance = Math.max(0, 100 - (misplaced + Math.abs(totalPct - 100)) / 2);
             const safeLen = Math.max(1, phaseStats.length);
             const confSum = phaseStats.map(p => parseFloat(p.avgConf) || 0).reduce((s, c) => s + c, 0);
             const confLevel = confSum / safeLen / 5 * 100;

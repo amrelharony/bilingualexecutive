@@ -89,7 +89,7 @@ document.addEventListener('alpine:init', () => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'maturityRadarChart', radarLabels, radarValues, radarBenchmarks, this.chartInstance,
-                        { title: 'Maturity vs Adaptive Org Benchmark' }
+                        { title: 'Maturity vs Adaptive Org Benchmark', benchmarkLabel: 'Adaptive organization' }
                     );
                 }
             });

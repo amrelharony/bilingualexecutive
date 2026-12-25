@@ -167,7 +167,7 @@ document.addEventListener('alpine:init', () => {
 
             this.outcome = { verdictKey, title, desc, lesson, color, bg, culture: { ...c } };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('clapforred', c.psychSafety); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'MULALLY_TURNAROUND'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('clapforred', { verdict: verdictKey, culture: { ...c }, timestamp: Date.now() }, 5);
             } catch (_) {}

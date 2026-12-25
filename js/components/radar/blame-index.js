@@ -80,8 +80,8 @@ document.addEventListener('alpine:init', () => {
             // Learning velocity
             const learningVelocity = incidentsAnalyzed > 0 ? Math.round((improvementsMade / incidentsAnalyzed) * 100) : 0;
 
-            // Blame cost
-            const blameCost = Math.round(this.avgResolutionHours * (1 + blameFactor) * this.hourlyRate * incidentsAnalyzed);
+            // Blame cost: only the resolution time that blame adds
+            const blameCost = Math.round(this.avgResolutionHours * blameFactor * this.hourlyRate * incidentsAnalyzed);
 
             // Per-question aggregates for radar
             const questionAgg = this.questionDefs.map(q => {
@@ -140,7 +140,7 @@ Blame Index: ${r.blameIndex}/100 (0=pure learning, 100=punitive)
 Learning Score: ${r.learningScore}/100
 Ford RAG Stage: ${r.fordRAG} -- ${r.fordDesc}
 Learning Velocity: ${r.learningVelocity}% (${r.improvementsMade} process changes / ${this.incidents.length} incidents)
-Blame Cost: $${r.blameCost.toLocaleString()} (${this.avgResolutionHours}hr avg resolution x (1 + ${r.blameFactor.toFixed(2)} blame factor) x $${this.hourlyRate}/hr x ${this.incidents.length} incidents)
+Blame Cost: $${r.blameCost.toLocaleString()} (${this.avgResolutionHours}hr avg resolution x ${r.blameFactor.toFixed(2)} blame factor x $${this.hourlyRate}/hr x ${this.incidents.length} incidents)
 ${trend}
 
 ### Incident Analysis:

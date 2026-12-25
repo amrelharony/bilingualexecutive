@@ -35,18 +35,19 @@ document.addEventListener('alpine:init', () => {
             const stdDev = Math.sqrt(vals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / vals.length);
             const balanceScore = Math.max(0, Math.round(100 - stdDev * 2.5));
 
-            // Strategic posture classification per spec
+            // Strategic posture classification per spec. Two quadrants can pass 40%, so the largest one decides.
+            const dominant = this.quadrants.reduce((a, b) => alloc[a] >= alloc[b] ? a : b);
             let posture, postureColor, postureDesc;
-            if (alloc.growth > 40) {
+            if (dominant === 'growth' && alloc.growth > 40) {
                 posture = 'Growth Aggressor'; postureColor = 'text-blue-400';
                 postureDesc = 'Betting big on expansion. Watch for compliance debt and operational strain.';
-            } else if (alloc.cost > 40) {
+            } else if (dominant === 'cost' && alloc.cost > 40) {
                 posture = 'Efficiency Machine'; postureColor = 'text-yellow-400';
                 postureDesc = 'Cost-focused. Risk of cutting muscle, not just fat. Innovation starves.';
-            } else if (alloc.innovation > 40) {
+            } else if (dominant === 'innovation' && alloc.innovation > 40) {
                 posture = 'Innovation Lab'; postureColor = 'text-purple-400';
                 postureDesc = 'High R&D bet. Ensure experiments convert to revenue before runway depletes.';
-            } else if (alloc.compliance > 40) {
+            } else if (dominant === 'compliance' && alloc.compliance > 40) {
                 posture = 'Fortress'; postureColor = 'text-orange-400';
                 postureDesc = 'Defensive posture. May survive regulation but lose market share to agile competitors.';
             } else if (balanceScore > 80) {
@@ -54,7 +55,6 @@ document.addEventListener('alpine:init', () => {
                 postureDesc = 'Diversified strategy. Strong across all dimensions. Sustainable but may lack bold bets.';
             } else {
                 posture = 'Tilted Strategy'; postureColor = 'text-cyan-400';
-                const dominant = this.quadrants.reduce((a, b) => alloc[a] >= alloc[b] ? a : b);
                 postureDesc = `Leaning toward ${this.quadrantLabels[dominant]} without full commitment. Clarify strategic intent.`;
             }
 
@@ -96,12 +96,13 @@ document.addEventListener('alpine:init', () => {
             // Radar chart
             const radarLabels = this.quadrants.map(q => this.quadrantLabels[q]);
             const radarValues = vals;
+            const scale = Math.max(...vals) > 50 ? 100 : 50; // percent
 
             this.result = {
                 allocations: alloc, compassData, balanceScore, stdDev: Math.round(stdDev * 10) / 10,
                 posture, postureColor, postureDesc,
                 tensionPairs, hiddenRisks, radarLabels, radarValues,
-                dominant: this.quadrantLabels[this.quadrants.reduce((a, b) => alloc[a] >= alloc[b] ? a : b)],
+                dominant: this.quadrantLabels[dominant],
                 smallest: this.quadrantLabels[this.quadrants.reduce((a, b) => alloc[a] <= alloc[b] ? a : b)]
             };
 
@@ -109,7 +110,7 @@ document.addEventListener('alpine:init', () => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'strategyRadarChart', radarLabels, radarValues, [25, 25, 25, 25], this.chartInstance,
-                        { title: 'Strategy Compass (vs Balanced 25% each)' }
+                        { max: scale, stepSize: scale / 5, label: 'Your allocation (%)', benchmarkLabel: 'Balanced 25% each' }
                     );
                 }
             });

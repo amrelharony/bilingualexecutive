@@ -8,7 +8,7 @@ document.addEventListener('alpine:init', () => {
             recognitionMethod: 'public_praise',
             teamName: '',
             approverName: '',
-            effectiveDate: new Date().toISOString().split('T')[0],
+            effectiveDate: new Date().toLocaleDateString('en-CA'), // local day as YYYY-MM-DD
             teamSize: 10
         },
         escalationTriggers: [
@@ -57,7 +57,8 @@ document.addEventListener('alpine:init', () => {
 
             // Protocol maturity: 5 sections scored 0-20 each
             const triggerScore = this.inputs.escalationTrigger ? 20 : 0;
-            const slaScore = slaHours > 0 ? Math.min(20, Math.round(20 * Math.min(slaHours, 8) / 8)) : 0;
+            // Full points up to the "Standard" 4 hours below. A slower promise earns less.
+            const slaScore = slaHours > 0 ? Math.round(20 * Math.min(1, 4 / slaHours)) : 0;
             const guaranteeScore = Math.min(20, Math.round((this.inputs.noBlameGuarantee.trim().length / 200) * 20));
             const feedbackScore = this.inputs.feedbackLoop ? 20 : 0;
             const recognitionScore = this.inputs.recognitionMethod ? 20 : 0;
@@ -232,7 +233,7 @@ TONE: Authoritative but empathetic. Think McKinsey culture report meets team coa
                 escalationTrigger: 'production_incident', responseSLA: 4,
                 noBlameGuarantee: 'We commit to treating every escalation as a learning opportunity. No individual will face disciplinary action for raising concerns, reporting failures, or making good-faith decisions that led to unintended outcomes. This guarantee is backed by leadership and applies without exception.',
                 feedbackLoop: 'weekly_retro', recognitionMethod: 'public_praise',
-                teamName: '', approverName: '', effectiveDate: new Date().toISOString().split('T')[0], teamSize: 10
+                teamName: '', approverName: '', effectiveDate: new Date().toLocaleDateString('en-CA'), teamSize: 10
             };
             this.result = null;
             if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }

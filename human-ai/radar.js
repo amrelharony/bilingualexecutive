@@ -276,7 +276,7 @@ const exit = {
       next: actions[0] || (!buffer ? 'Rehearse a delay and agree who secures additional support if the handover slips.'
         : 'Take the tested route to the service owner. Record commercial approval, technical acceptance and operating permission separately.'),
       metrics: [
-        metric('Transition margin', fmt(buffer) + ' days', 'Support left after the planned transfer'),
+        metric('Transition margin', count(buffer, 'day'), 'Support left after the planned transfer'),
         metric('Demonstrated', (4 - failed.length - unknown.length) + ' / 4', 'Each open check matters individually'),
         metric('Operating cover', s.capacity ? 'Confirmed' : 'Open', 'Current work and migration')
       ],

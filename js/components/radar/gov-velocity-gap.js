@@ -50,13 +50,13 @@ document.addEventListener('alpine:init', () => {
             const dragCoefficient = Math.min(governanceDrag, 0.95);
 
             // Effective velocity
-            const effectiveVelocity = Math.round(rawVelocity * (1 - dragCoefficient));
+            const effectiveVelocity = Math.round(rawVelocity * (1 - dragCoefficient) * 10) / 10;
 
-            // Velocity waste percentage
-            const velocityWastePct = Math.round(((rawVelocity - effectiveVelocity) / rawVelocity) * 100);
+            // Velocity waste percentage, from the drag itself so a small team's loss is not rounded away
+            const velocityWastePct = Math.round(dragCoefficient * 100);
 
             const sprintsPerYear = 364 / sprintDays; // 52 weeks of calendar days
-            const annualWasteCost = Math.round((velocityWastePct / 100) * teamCount * sprintCost * sprintsPerYear);
+            const annualWasteCost = Math.round(dragCoefficient * teamCount * sprintCost * sprintsPerYear);
 
             // Bottleneck ranking
             const bottleneckRanking = steps.filter(step => step.waitDays > 0).sort((a, b) => b.waitDays - a.waitDays);
@@ -131,7 +131,7 @@ Governance Drag: ${r.governanceDrag} (total wait / sprint duration)
 Total Approval Wait: ${r.totalApprovalWait} days per sprint (of ${this.inputs.sprintDurationDays} day sprint)
 Raw Velocity: ${r.rawVelocity} pts -> Effective: ${r.effectiveVelocity} pts
 Velocity Waste: ${r.velocityWastePct}%
-Annual Waste Cost: $${r.annualWasteCost.toLocaleString()} (${r.velocityWastePct}% waste x ${r.teamCount} teams x $${r.sprintCost.toLocaleString()}/sprint x ${Number(r.sprintsPerYear.toFixed(2))} sprints/yr over 52 weeks)
+Annual Waste Cost: $${r.annualWasteCost.toLocaleString()} (waste share before rounding x ${r.teamCount} teams x $${r.sprintCost.toLocaleString()}/sprint x ${Number(r.sprintsPerYear.toFixed(2))} sprints/yr over 52 weeks)
 ${trend}
 
 ### Bottleneck Ranking (by wait time):

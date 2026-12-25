@@ -30,13 +30,15 @@ document.addEventListener('alpine:init', () => {
 
         addNode() {
             if (!this.inputs.newNode.name) return;
+            const quality = Number(this.inputs.newNode.qualityScore);
+            if (!Number.isInteger(quality) || quality < 1 || quality > 5) return _toast('Rate quality with a whole number from 1 to 5.', 'warning');
             this.inputs.nodes.push({
                 id: this.nextNodeId++,
                 name: this.inputs.newNode.name,
                 type: this.inputs.newNode.type,
                 owner: this.inputs.newNode.owner,
                 refreshFreq: this.inputs.newNode.refreshFreq,
-                qualityScore: Number(this.inputs.newNode.qualityScore)
+                qualityScore: quality
             });
             this.inputs.newNode = { name: '', type: 'Source', owner: '', refreshFreq: 'Daily', qualityScore: 3 };
         },
@@ -70,23 +72,17 @@ document.addEventListener('alpine:init', () => {
             defer(() => this.runMath(), 600);
         },
 
-        // --- BFS longest path from any root ---
-        _longestPath(adjacency, roots, nodeIds) {
-            let maxLen = 0;
-            roots.forEach(rootId => {
-                const visited = new Set();
-                const queue = [{ id: rootId, depth: 0 }];
-                while (queue.length > 0) {
-                    const { id, depth } = queue.shift();
-                    if (visited.has(id)) continue;
-                    visited.add(id);
-                    maxLen = Math.max(maxLen, depth);
-                    (adjacency[id] || []).forEach(next => {
-                        if (!visited.has(next)) queue.push({ id: next, depth: depth + 1 });
-                    });
+        // --- Longest path from any root ---
+        _longestPath(adjacency, roots) {
+            const below = {}; // Longest chain below each node. -1 while its own chain is still open, so a loop stops there.
+            const walk = id => {
+                if (below[id] === undefined) {
+                    below[id] = -1;
+                    below[id] = Math.max(0, ...(adjacency[id] || []).map(next => walk(next) + 1));
                 }
-            });
-            return maxLen;
+                return below[id];
+            };
+            return Math.max(0, ...roots.map(walk));
         },
 
         // --- Count downstream nodes from a given node ---
@@ -145,7 +141,7 @@ document.addEventListener('alpine:init', () => {
                 ? Math.round((nodesWithAllFields.length / nodes.length) * 100) : 0;
 
             // --- DEPENDENCY CHAIN LENGTH (longest path) ---
-            const dependency_chain_length = this._longestPath(adjacency, rootSources.map(r => r.id), nodes.map(n => n.id));
+            const dependency_chain_length = this._longestPath(adjacency, rootSources.map(r => r.id));
 
             // --- ORPHAN NODES ---
             const orphanNodes = nodes.filter(n => inDegree[n.id] === 0 && outDegree[n.id] === 0);

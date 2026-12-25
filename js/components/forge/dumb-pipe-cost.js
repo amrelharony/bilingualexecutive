@@ -12,6 +12,11 @@ document.addEventListener('alpine:init', () => {
         displayAmount(dollars) {
             return dollars === '' ? '' : Number((dollars / this.moneyScale).toFixed(12));
         },
+        // Writes only a different amount, so "12." and the caret survive typing.
+        showAmount(field, dollars) {
+            const amount = this.displayAmount(dollars);
+            if ((field.value === '') !== (amount === '') || Number(field.value) !== Number(amount)) field.value = amount;
+        },
         readAmount(entry) {
             return entry === '' ? '' : Number((Number(entry) * this.moneyScale).toFixed(6));
         },
@@ -67,7 +72,8 @@ document.addEventListener('alpine:init', () => {
                 let monthlyRev = totalCurrentRevenue / 12;
                 const monthlyInfra = infraCosts / 12;
                 const monthlyPipeRev = pipe_revenue / 12;
-                const monthlyErosion = erosionRate / 12;
+                // Twelve of these make exactly one year of erosion, as in the yearly table below
+                const monthlyErosion = 1 - Math.pow(1 - erosionRate, 1 / 12);
                 for (let m = 1; m <= 120; m++) {
                     // Revenue erodes exponentially toward pipe floor
                     monthlyRev = monthlyPipeRev + (monthlyRev - monthlyPipeRev) * (1 - monthlyErosion);
@@ -85,7 +91,7 @@ document.addEventListener('alpine:init', () => {
                 if (y > 0) {
                     runningRev = annualPipeRev + (runningRev - annualPipeRev) * (1 - erosionRate);
                 }
-                const yearCosts = infraCosts * Math.pow(0.97, y); // slight infra reduction
+                const yearCosts = infraCosts; // flat, as in the months countdown above
                 const yearMargin = runningRev - yearCosts;
                 projection.push({
                     year: y,

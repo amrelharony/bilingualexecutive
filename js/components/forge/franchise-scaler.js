@@ -30,10 +30,10 @@ document.addEventListener('alpine:init', () => {
             const i = this.inputs;
             const pilotSize = parseInt(i.pilotTeamSize, 10) || 8;
             const targetTeams = parseInt(i.targetTeams, 10) || 10;
-            const trainingWeeks = parseInt(i.trainingTimePerTeam, 10) || 4;
+            const trainingWeeks = Number(i.trainingTimePerTeam) || 4;
             const teamCost = Number(i.teamCostPerWeek);
             const infraCost = Number(i.infraReplicationCost);
-            const rampWeeks = parseInt(i.productivityRamp, 10) || 6;
+            const rampWeeks = Number(i.productivityRamp) || 6;
             const weeklyValue = Number(i.weeklyValuePerTeam);
 
             // --- Waves of 3 teams ---
@@ -53,8 +53,8 @@ document.addEventListener('alpine:init', () => {
             for (let w = 0; w < totalWaves; w++) {
                 const teamsInWave = Math.min(waveSize, targetTeams - teamsDeployed);
                 const waveStart = cumulativeWeeks;
-                const waveTrainingEnd = waveStart + trainingWeeks;
-                const waveFullProductivity = waveTrainingEnd + rampWeeks;
+                const waveTrainingEnd = Number((waveStart + trainingWeeks).toFixed(2));
+                const waveFullProductivity = Number((waveTrainingEnd + rampWeeks).toFixed(2));
 
                 // Train-the-trainer: wave 2+ uses graduates as trainers, reducing training cost by 30%
                 const isTrainerAssisted = w >= 1;
@@ -63,7 +63,7 @@ document.addEventListener('alpine:init', () => {
                 // Ramp productivity loss = weeks x (1 - productivity_curve) x team_cost
                 let rampProductivityLoss = 0;
                 for (let rw = 0; rw < rampWeeks; rw++) {
-                    rampProductivityLoss += (1 - productivityCurve(rw)) * teamCost * teamsInWave;
+                    rampProductivityLoss += Math.min(1, rampWeeks - rw) * (1 - productivityCurve(rw)) * teamCost * teamsInWave;
                 }
 
                 const waveTrainingCost = teamsInWave * trainingWeeks * teamCost * trainingCostMultiplier;
@@ -112,6 +112,10 @@ document.addEventListener('alpine:init', () => {
                     if (w.startWeek >= qStartWeek && w.startWeek < qEndWeek) {
                         qCost += w.infraCost;
                     }
+                    if (w.trainingEndWeek < qEndWeek && w.fullProductivityWeek > qStartWeek) {
+                        const rampOverlap = Math.min(w.fullProductivityWeek, qEndWeek) - Math.max(w.trainingEndWeek, qStartWeek);
+                        qCost += (w.rampLoss / rampWeeks) * rampOverlap;
+                    }
                 });
 
                 for (let week = qStartWeek; week < qEndWeek; week++) {
@@ -136,7 +140,7 @@ document.addEventListener('alpine:init', () => {
                     value: Math.round(cumulativeValue)
                 });
 
-                if (weeklyValue > 0 && !breakEvenQuarter && cumulativeValue >= totalCost) {
+                if (weeklyValue > 0 && !breakEvenQuarter && cumulativeValue >= cumulativeCost) {
                     breakEvenQuarter = q;
                 }
             }

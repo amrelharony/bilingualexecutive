@@ -1114,7 +1114,12 @@ table, th, td, tr {
 /* Heatmap legend colors on light */
 [data-theme="light"] [class*="bg-emerald-900"] { background-color: rgba(5,150,105,0.2) !important; }
 [data-theme="light"] [class*="bg-emerald-700"] { background-color: rgba(5,150,105,0.4) !important; }
-[data-theme="light"] [class*="bg-emerald-500"] { background-color: rgba(5,150,105,0.6) !important; }
+[data-theme="light"] [class~="bg-emerald-500"] { background-color: rgba(5,150,105,0.6) !important; }
+/* The see-through tints carry dark green text, so they stay light. */
+[data-theme="light"] [class^="bg-emerald-500/"],
+[data-theme="light"] [class*=" bg-emerald-500/"] { background-color: rgba(5,150,105,0.1) !important; }
+/* The activity calendar uses this one as a colour step, not as a tint. */
+[data-theme="light"] .bg-emerald-500\/80 { background-color: rgba(5,150,105,0.6) !important; }
 
 /* Chapter detail view overlay — covered by section 1 .bg-dark rule */
 

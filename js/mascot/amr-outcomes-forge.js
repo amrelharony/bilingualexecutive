@@ -6,7 +6,10 @@
     const format = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
     function metric(value, prefix = '', suffix = '') {
         if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return '';
-        return Number.isFinite(Number(value)) ? prefix + format.format(Number(value)) + suffix : '';
+        if (!Number.isFinite(Number(value))) return '';
+        // A loss reads −$5M, with the sign before the currency.
+        if (prefix === '$' && value < 0) return '−$' + format.format(-value) + suffix;
+        return prefix + format.format(Number(value)) + suffix;
     }
     function outcome(caption, tone = 'neutral') {
         return caption ? { caption, tone } : null;

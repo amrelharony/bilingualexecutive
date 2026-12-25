@@ -393,7 +393,7 @@
         'excelfragility':'Compute a fragility score for each spreadsheet and average across the evaluated sheets.',
         'featurefactory':'Convert each axis’s yes share to points. Subtract the weighted percentage of possible points from 100.',
         'goldilocks':'Count the checks met. Each contributes one point out of ten.',
-        'mmr':'Add the five ratings covering approvals, rules, blockers, translation and closing failing work.',
+        'mmr':'Add the five ratings covering approvals, rules, blockers, translation and closing failing work. Approvals count in reverse: 6 minus the rating.',
         'storyboard':'Start at 100 and deduct three points per unit of the gap between the promised and actual experience. Stop at zero.',
         'three-r':'Multiply headcount by cost per person for each assigned action. Add the retrain, redeploy and release costs.',
         'shields':'Divide the modeled stress loss by bank capital and multiply by 100. Both values must use the same monetary scale.',
@@ -434,13 +434,13 @@
         'geology':'At each hop add the processing penalty and five times the age difference. Sum the hop delays in milliseconds.',
         'hiddenspread':'Average the asymmetry scores of the products. Each product carries equal weight in this score.',
         'onyx':'Add total modeled savings to additional repo revenue. The result is expressed in millions per year.',
-        'phygital':'Divide space required after redesign by available floor area. Multiply by 100 and cap reported utilization at 100%.',
+        'phygital':'Divide space required after redesign by available floor area. Multiply by 100. Above 100% the plan does not fit.',
         'threelevelai':'Check the readiness requirements from level 3 down to level 1. The result is zero if no level qualifies.',
         'twoinbox':'Swap readiness is five times the sum of the business lead’s technical literacy and the technology lead’s financial ownership. Pair strength rewards distinct specialties. Start at 50, add four times the combined specialization scores, subtract three times the risk appetite gap and keep the result between 0 and 100.',
         'vsfunding':'Add the annual net differences between the two funding options across the chosen forecast period.',
         'bubblekit':'Convert each group’s yes count to a percentage of its questions. Average the group scores.',
         'scaleroadmap':'Compare the planned timeline with the available horizon. Use the shorter duration.',
-        'threephaseroadmap':'Combine 40% of investment balance, 50% of confidence and the score for orderly progression.',
+        'threephaseroadmap':'Combine 40% of investment balance, 50% of confidence and the score for orderly progression. Balance is highest when the split matches 70/20/10.',
     });
     function demonstration(model) {
         const {fields,trial,before}=model;
@@ -461,7 +461,7 @@
                 let result;
                 try {result=trial(i,v);} catch {continue;}
                 if (!result) continue;
-                const start='Trial · '+f.label+' '+describe(f,f.start)+' → '+describe(f,v)+'. ';
+                const start='Trial · '+f.label+' '+describe(f,f.start)+' → '+sentence(describe(f,v))+' ';
                 const adjustment=result.transfer ? result.transfer+' ' : '';
                 const frame={index:i,field:f,value:v,result};
                 for (let j=0;j<result.metrics.length;j++) {
@@ -564,7 +564,7 @@
             const {annualValue,totalInvestment}=stage.results;
             return ['Annual benefit · $'+number(get('inputs.revenue_generated'))+' revenue + $'+number(get('inputs.cost_avoided'))+' savings = $'+number(annualValue)+'.',
                 'Investment · $'+number(get('inputs.squad_cost_per_week'))+' per week × '+number(get('inputs.duration_weeks'))+' weeks + $'+number(get('inputs.software_cost'))+' setup = $'+number(totalInvestment)+'.',
-                'Year one · $'+number(annualValue)+' − $'+number(totalInvestment)+' = $'+number(other.value)+'.',
+                'Year one · $'+number(annualValue)+' − $'+number(totalInvestment)+' = '+showMetric({...other,label:''}).trim()+'.',
                 totalInvestment ? 'Net benefit ÷ investment × 100 ≈ '+number(head.value)+'%. '+(other.value===0 ?
                     'The pilot breaks even in year one.' : other.value<0 ? 'The pilot falls short of breaking even in year one.' :
                     'The pilot covers its initial cost in year one.') : 'With no investment, the return percentage is undefined.'];
@@ -572,6 +572,8 @@
         return [rules[id] || 'Check the model assumptions.',run && previewStep(run),
             before.metrics.map(showMetric).join(' · '),workedChange(model)].filter(Boolean);
     }
+    // Answer options are often sentences with their own full stop.
+    const sentence=s=>s.replace(/\.$/,'')+'.';
     const describe=(f,v)=>f.names?.[f.values?.indexOf(v)] ?? f.scale?.[v] ?? (typeof v==='number'?number(v):String(v));
     if (typeof module==='object' && module.exports) {
         module.exports={intent,lessons,mark,practiceTrial,progression,development,decisionHabits,review,explain,rules,workings,equation,termName,demonstration};
@@ -1492,7 +1494,13 @@
         const fields=controls(info.id,true);
         const find=selector=>{
             const choices=[...root.querySelectorAll(selector)];
-            return choices.find(visible) || choices.find(el=>el.closest('.forge-inputs,.forge-results') && !el.closest('[hidden],[inert]'));
+            // A phone shows one Forge pane at a time, with a switch once there is a
+            // result. A report inside an open pane is hidden because it is empty.
+            const switchable=el=>{
+                const pane=el.closest('.forge-inputs,.forge-results');
+                return pane && !visible(pane) && visible(root.querySelector('.forge-view-switch'));
+            };
+            return choices.find(visible) || choices.find(el=>switchable(el) && !el.closest('[hidden],[inert]'));
         };
         const title=find('h2,h3,h1') || fields[0] || root;
         const submit=find('.shop-primary,[data-forge-run],[data-radar-run],[data-amr-run] button[type=submit],button[data-amr-run],button[type=submit],.forge-primary,.radar-primary') ||
@@ -1531,7 +1539,7 @@
             const target=boundField(fields,primary);
             const readout=showMetric(baseline);
             add(title,info.title,lesson.question || lines[0]);
-            add(target || title,primary.label,'Start with '+describe(primary,primary.start)+'. '+rules[info.id],false,
+            add(target || title,primary.label,'Start with '+sentence(describe(primary,primary.start))+' '+rules[info.id],false,
                 target && target.matches('input[type=number]')?describe(primary,primary.start):'');
             const run=workings(model);
             if (run) {
@@ -1625,7 +1633,8 @@
         // never rebuilds the form, reruns the model or writes the trial value.
         const paneButtons=[...root.querySelectorAll('.forge-view-switch button[aria-controls]')];
         const originalPane=paneButtons.find(button=>button.getAttribute('aria-pressed')==='true');
-        const settle=fn=>requestAnimationFrame(()=>requestAnimationFrame(fn));
+        // The switch scrolls to its pane a frame after Alpine updates. Go after it.
+        const settle=fn=>window.Alpine.nextTick(()=>requestAnimationFrame(()=>requestAnimationFrame(fn)));
         let handoff=false;
         function reveal(target) {
             const pane=target?.closest('.forge-inputs,.forge-results');

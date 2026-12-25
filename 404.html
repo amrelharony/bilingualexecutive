@@ -6,21 +6,27 @@
     <title>Page not found | The Bilingual Executive</title>
     <meta name="robots" content="noindex">
     <meta name="theme-color" content="#faf8f0">
-    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="/assets/author.css?v=brand-2">
-    <script src="/js/series-theme.js"></script>
-    <link rel="stylesheet" href="/assets/amr-network.css?v=mobile-2">
-    <script defer src="/js/amr-network.js"></script>
+    <base href="/">
+    <script>
+      // A missing address can be at any depth, so everything here starts at the top of the site.
+      // On the GitHub Pages mirror the top is one folder down.
+      if (location.hostname !== 'bilingualexecutive.amrelharony.com' && location.pathname.startsWith('/bilingualexecutive/')) document.querySelector('base').href = '/bilingualexecutive/';
+    </script>
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="assets/author.css?v=brand-3">
+    <script src="js/series-theme.js"></script>
+    <link rel="stylesheet" href="assets/amr-network.css?v=mobile-3">
+    <script defer src="js/amr-network.js"></script>
     <script>
       // A coin for the missing page, struck like the tools' coins and standing in the library.
-      (window.seriesScenes = new Map()).set('lost', () => import('/js/tool-coin.js?v=1').then(coin => coin.strike({mark:'404', name:'Not in circulation', foot:'Page not found', ground:'hall'})));
+      (window.seriesScenes = new Map()).set('lost', () => import('./js/tool-coin.js?v=1').then(coin => coin.strike({mark:'404', name:'Not in circulation', foot:'Page not found', ground:'hall'})));
     </script>
-    <link rel="stylesheet" href="/assets/series-art.css?v=9">
-    <script async src="/js/series-art.js?v=8"></script>
-    <script async src="/js/series-tilt.js?v=1"></script>
+    <link rel="stylesheet" href="assets/series-art.css?v=9">
+    <script async src="js/series-art.js?v=8"></script>
+    <script async src="js/series-tilt.js?v=1"></script>
 </head>
 <body>
-    <a class="skip" href="#content">Skip to content</a>
+    <a class="skip" href="#content" onclick="this.href=location.href.split('#')[0]+'#content'">Skip to content</a>
     <div data-amr-network="books">
       <div class="ae-bar ae-start">
         <a class="ae-brand" href="https://amrelharony.com/" aria-label="Amr Elharony home">
@@ -48,11 +54,11 @@
       </div>
     </div>
     <header class="mast">
-        <a href="/?welcome=1" class="imprint library">All books</a>
+        <a href="?welcome=1" class="imprint library">All books</a>
         <nav aria-label="Books and author">
-            <a href="/the-bilingual-executive/">Book 1</a>
-            <a href="/human-ai/">Book 2</a>
-            <a href="/amr-elharony/">Author</a>
+            <a href="the-bilingual-executive/">Book 1</a>
+            <a href="human-ai/">Book 2</a>
+            <a href="amr-elharony/">Author</a>
         </nav>
     </header>
     <main id="content">
@@ -63,7 +69,7 @@
                 <p class="eyebrow">Page not found</p>
                 <h1 id="lost">This page is not in <em>circulation</em></h1>
                 <p>The address may have a typo, or the page may have moved.</p>
-                <p class="lost-links"><a href="/?welcome=1">All books</a><a href="/the-bilingual-executive/">Book 1</a><a href="/human-ai/">Book 2</a></p>
+                <p class="lost-links"><a href="?welcome=1">All books</a><a href="the-bilingual-executive/">Book 1</a><a href="human-ai/">Book 2</a></p>
             </div>
         </section>
     </main>

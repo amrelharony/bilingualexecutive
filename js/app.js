@@ -218,9 +218,10 @@ window._isDbPausedError = function(error) {
     if (!error) return false;
     const msg = (error.message || error.msg || '').toLowerCase();
     const code = String(error.code || '');
-    return msg.includes('project is paused') || msg.includes('unavailable') ||
-           msg.includes('failed to fetch') || msg.includes('networkerror') ||
-           code === '503' || code === 'PGRST503';
+    // PGRST000 to PGRST003 mean that the API is up but cannot reach the database.
+    return msg.includes('project is paused') || msg.includes('project paused') || msg.includes('unavailable') ||
+           msg.includes('failed to fetch') || msg.includes('load failed') || msg.includes('networkerror') ||
+           /^PGRST00[0-3]$/.test(code) || code === '503' || code === 'PGRST503';
 };
 
 window._handleDbError = function(error) {
@@ -848,6 +849,8 @@ _imgTouchStart(e) {
 
 _imgTouchMove(e) {
     const iv = this.imageViewer;
+    // A finger that moves is not the first half of a double tap.
+    if (e.touches.length > 1 || Math.hypot(e.touches[0].clientX - iv.dragStartX, e.touches[0].clientY - iv.dragStartY) > 10) iv.lastTapTime = 0;
     if (e.touches.length === 2) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -1960,13 +1963,20 @@ _applyZoom() {
             })();
 
             // 1. VIP ACCESS CHECK
+            let storedVip = false;
+            try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
+            const cardUrl = new URL(location.href);
+            if (storedVip && cardUrl.searchParams.get('access') === 'vip_nfc_001') {
+                // The card opens the simulations again. A reload then keeps the page that is open.
+                cardUrl.searchParams.delete('access');
+                if (!cardUrl.hash && !cardUrl.searchParams.has('section')) cardUrl.searchParams.set('section', 'sims');
+                history.replaceState(history.state, '', cardUrl);
+            }
             const params = new URLSearchParams(window.location.search);
             const amrEntry = ['office','lab','bank','guide','amr'].find(key => params.get(key) === '1');
             const previewAmr = !!amrEntry && !location.hash && params.get('welcome') !== '1'
                 && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
-            let storedVip = false;
-            try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
 
             if (storedVip) {
                 this.isVipMode = true;
@@ -2006,7 +2016,8 @@ _applyZoom() {
             window.BookRoutes.install(this);
             this.showLanding = !previewAmr && !window.BookRoutes.valid(params.get('section')) &&
                 (window.isSeriesHome || window.safeStorage.get('app_entered') !== 'true');
-            if (previewAmr) window.safeStorage.set('app_entered', 'true');
+            if (!this.showLanding) window.safeStorage.set('app_entered', 'true');
+            else if (window.isSeriesHome) history.replaceState({ ...history.state, bookHome: true }, '');
             this.$nextTick(() => {
                 this._dismissPreloader();
                 if (!previewAmr) return;
@@ -2046,14 +2057,12 @@ if (window.supabase) {
     appStore.dbChecking = true;
     (async () => {
         try {
-            const { error } = await this.supabase.from('guestbook_entries').select('id', { count: 'exact', head: true });
-            if (error && (error.message?.toLowerCase().includes('project is paused') ||
-                          error.message?.toLowerCase().includes('unavailable') ||
-                          error.code === '503' || error.code === 'PGRST503')) {
+            const { error, status } = await this.supabase.from('guestbook_entries').select('id', { count: 'exact', head: true });
+            // A HEAD reply has no body, so only its status can say that the database is down.
+            // The client stays in place, so every Retry works again once the database is back.
+            if (error && (status >= 502 || window._isDbPausedError(error))) {
                 appStore.dbPaused = true;
-                appStore.supabase = null;
-                this.supabase = null;
-                console.warn('[Supabase] Database is paused (free-tier inactivity). Online features disabled.');
+                console.warn('[Supabase] Database is paused or unreachable.');
             } else {
                 appStore.dbPaused = false;
             }
@@ -2124,6 +2133,7 @@ if (Alpine.store('academy')) {
     // can hide themselves during the landing/launch screen.
     this.$watch('showLanding', (val) => {
         if (Alpine.store('app')) Alpine.store('app').showLanding = val;
+        if (!val) this.closeTrailer(); // Forward and tool links also leave the home page.
     });
     if (Alpine.store('app')) Alpine.store('app').showLanding = this.showLanding;
     // Apply once on init
@@ -2140,11 +2150,18 @@ if (Alpine.store('academy')) {
             if (challenger) {
                 try {
                     this.challengerData = JSON.parse(atob(challenger));
-                    this.currentTab = 'assessment';
+                    // Open the audit as a tool link does. A section or tool in the address is where
+                    // the visitor went next, and a reload stays there.
+                    if (!location.hash && !params.has('section')) {
+                        const auditUrl = new URL(location.href);
+                        auditUrl.hash = 'tool/assessment';
+                        history.replaceState(history.state, '', auditUrl);
+                    }
                 } catch (e) { console.error("URL Parameter Error", e); }
             }
 
             // Restore Data
+            this.shadowAudit.init();
             try {
                 const savedKey = localStorage.getItem('bilingual_api_key');
                 if(savedKey) this.userApiKey = savedKey;
@@ -2158,7 +2175,8 @@ if (Alpine.store('academy')) {
                 }
                 
                 const savedTeam = localStorage.getItem('bilingual_active_team');
-                if (savedTeam && !teamCode) {
+                // An invite replaces the saved team only once joining works.
+                if (savedTeam) {
                     this.teamManager.activeTeam = JSON.parse(savedTeam);
                     this.teamManager.view = 'dashboard';
                     // We use $nextTick to ensure Supabase client is ready
@@ -2235,7 +2253,9 @@ this.$watch('currentTab', (value) => {
         Alpine.store('gamification')?.trackToolUse('library', 'academy');
     }
     Alpine.store('presence').trackToolSwitch(value, Alpine.store('app').currentGroup);
-    Alpine.store('visitorStats').trackToolUse(value);
+    if (value !== 'dashboard') Alpine.store('visitorStats').trackToolUse(value);
+    // Colleagues may have submitted since the last look.
+    if (value === 'assessment') this.teamManager.fetchResults();
 });
 
 // Also watch for skill changes
@@ -2255,7 +2275,7 @@ this.$watch('talentSkills', () => {
                     this.syncToolLocation();
                     if (this.currentTab === 'assessment') return this.teamManager.joinByLink(teamCode);
                 });
-            } else if (!params.has('challenger') && !params.has('access')) {
+            } else if (this.isVipMode || urlCode !== 'vip_nfc_001') { // Otherwise activateVip() goes on from the open prompt.
                 if (!this.showLanding && !location.hash && !window.AmrQRScan?.read()) {
                     let saved;
                     try { saved = JSON.parse(sessionStorage.getItem('book_position')); } catch {}
@@ -2472,6 +2492,7 @@ window.addEventListener('theme-changed', () => {
                     this.showLanding = false;
                     this.viewMode = 'tools';
                     this.toolQuery = '';
+                    window.BookRoutes.move(this, window.BookRoutes.current(this), { replace: true });
                     this.showToolDirectory();
                     window._toast?.('This tool link is unavailable. Search for a tool by name.', 'warn');
                     return;
@@ -2571,6 +2592,8 @@ window.addEventListener('theme-changed', () => {
                 return;
             }
             this.clearToolLocation();
+            // The address opened the tool itself. Name the directory, so a reload stays here.
+            window.BookRoutes.move(this, window.BookRoutes.current(this), { replace: true });
             this.showToolDirectory();
         },
 
@@ -2610,6 +2633,11 @@ window.addEventListener('theme-changed', () => {
                 Alpine.store('haptics')?.fire('press');
                 this.openVipTerminal('', null, null, true);
                 return;
+            }
+            // Amr's office can lead here from the home page.
+            if (this.showLanding && !options.restoring) {
+                this.enterApp();
+                options = { ...options, replace: true };
             }
             Alpine.store('haptics')?.fire('nav');
             this.outlineReturn = null;
@@ -2657,7 +2685,12 @@ _ensureYouTubeAPI() {
             first.parentNode.insertBefore(tag, first);
         }
         setTimeout(() => reject(new Error('YouTube API load timeout')), 15000);
-    }).catch(err => { console.warn('[YT]', err.message); });
+    }).catch(err => {
+        console.warn('[YT]', err.message);
+        // Ask YouTube again when the next video is opened.
+        this._ytApiPromise = null;
+        document.getElementById('yt-api-script')?.remove();
+    });
     return this._ytApiPromise;
 },
 
@@ -2682,10 +2715,8 @@ async _initLandingPlayer() {
     this._landingPlayerLoading = true;
 
     await this._ensureYouTubeAPI();
-    if (!window.YT?.Player || !this.showLanding || !this.trailerOpen || !document.getElementById('youtube-player')) {
-        this._landingPlayerLoading = false;
-        return;
-    }
+    this._landingPlayerLoading = false;
+    if (!window.YT?.Player || !this.showLanding || !this.trailerOpen || !document.getElementById('youtube-player')) return;
 
     this.player = new YT.Player('youtube-player', {
         videoId: '8GvrODrkQ7M',
@@ -3361,15 +3392,15 @@ teamManager: {
     // 4. Submit My Score to the Team
     async submitScore(scores, role, total) {
         if (!this.activeTeam) return;
-        // Keep one UUID for every retry, including a lost response to a successful write.
-        const bytes = crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-        const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+        // The role box is empty after a reload. Keep the role that these answers were given in.
+        if (role) window.safeStorage.set('bilingual_team_role', role);
+        else role = window.safeStorage.get('bilingual_team_role');
+        // One key covers these answers until Reset, across retries, corrections and reloads.
+        // The row ID is a hash of it, so only this browser can replace the row.
         this.submission = {
             status: 'ready',
-            row: { id, team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
+            key: window.browserSecret.get('bilingual_team_answer'),
+            row: { team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
         };
         await this.saveSubmission();
     },
@@ -3378,17 +3409,24 @@ teamManager: {
         const submission = this.submission;
         if (!submission || !['ready', 'error'].includes(submission.status) || this.activeTeam?.id !== submission.row.team_id) return;
         submission.status = 'saving';
+        const { key, row } = submission;
         try {
-            const { error } = await this.supabase.from('team_results').upsert(
-                submission.row, { onConflict: 'id', ignoreDuplicates: true }
-            );
+            let { error } = await this.supabase.rpc('team_result_save', {
+                p_key: key, p_team_id: row.team_id, p_role: row.role, p_scores: row.scores, p_total: row.total_score
+            });
+            if (error?.code === 'PGRST202') {
+                // The database update that adds the function has not been run yet. Write the same row directly.
+                const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key + row.team_id));
+                const id = Array.from(new Uint8Array(digest, 0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
+                ({ error } = await this.supabase.from('team_results').upsert({ id, ...row }, { onConflict: 'id' }));
+            }
             if (error) throw error;
         } catch (_) {
             submission.status = 'error';
             return;
         }
         submission.status = 'saved';
-        if (this.submission?.row.id === submission.row.id) await this.refreshSubmission();
+        if (this.submission === submission) await this.refreshSubmission();
     },
 
     async refreshSubmission() {
@@ -3928,7 +3966,7 @@ tools: {
 
         // === Ch.9 — Meridian Trust (case study) ===
         { id: 'meridianday1', label: 'Meridian Day 1', desc: 'Play Sarah\'s first day as CDO.', icon: 'fa-solid fa-building-columns', color: 'text-purple-400' },
-        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 4 endings: Tikkie / Mixed / Stalled / Halted.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
+        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 5 endings: Tikkie / Mixed / Stalled / Halted / Bankruptcy.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
         { id: 'simulator', label: 'Case Study', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-white' },
 
         // === Ch.10 — Future Bank ===
@@ -4044,6 +4082,7 @@ setPlayerVolume(newVolume) {
         if (volume === 0) {
             this.videoMuted = true;
         } else {
+            this.player.unMute?.();
             this.videoMuted = false;
             this.volumeBeforeMute = volume; // Remember volume when unmuting
         }
@@ -4232,29 +4271,32 @@ acShowControls() {
     }, 3000);
 },
 
+  closeTrailer() {
+    this.player?.destroy?.();
+    this.player = null;
+    this.trailerOpen = false;
+    this._landingPlayerReady = false;
+    this.videoMuted = false;
+    this.videoPlaying = false;
+    this.videoCurrentTime = 0;
+    this.videoDuration = 0;
+    clearInterval(this.updateTimeInterval);
+    this.updateTimeInterval = null;
+  },
+
   enterApp() {
     window.safeStorage.set('app_entered', 'true');
     const entryUrl = new URL(location.href);
     if (window.isSeriesHome || entryUrl.searchParams.has('welcome')) {
-        window.isSeriesHome = false;
         if (!entryUrl.hash && !entryUrl.searchParams.has('section')) entryUrl.searchParams.set('section','ebook');
         entryUrl.searchParams.delete('welcome');
-        history.replaceState(history.state, '', entryUrl);
+        // Book 1 gets its own entry, so Back returns to the home page.
+        if (window.isSeriesHome) window.BookRoutes.destination({ bookSection: 'ebook' }, entryUrl);
+        else history.replaceState(history.state, '', entryUrl);
+        window.isSeriesHome = false;
     }
 
-    if (this.player && this.player.destroy) {
-        this.player.destroy();
-        this.player = null;
-    }
-    this.videoPlaying = false;
-    this.videoCurrentTime = 0;
-    this.videoDuration = 0;
-
-    if (this.updateTimeInterval) {
-        clearInterval(this.updateTimeInterval);
-        this.updateTimeInterval = null;
-    }
-
+    this.closeTrailer();
     this.showLanding = false;
     this.$nextTick(() => document.getElementById('app-content')?.focus({ preventScroll: true }));
     Alpine.store('haptics')?.fire('heavy');
@@ -4437,7 +4479,16 @@ acShowControls() {
                 else window.BookRoutes.selectTool(this,group,requested);
                 return;
             }
-            this.navigateToSection('sims');
+            // Take the used code out of the card link, so the page can be reloaded and shared.
+            const url = new URL(location.href);
+            const card = url.searchParams.has('access');
+            if (card) {
+                url.searchParams.delete('access');
+                history.replaceState(history.state, '', url);
+            }
+            if (this.showLanding) this.enterApp();
+            if (card && location.hash.startsWith('#tool/')) this.syncToolLocation();
+            else this.navigateToSection('sims', { replace: card });
         },
 
         showVipWelcomeBack() {
@@ -4712,22 +4763,26 @@ acShowControls() {
             const dataScore = this.assessmentData[0].questions.reduce((a,b)=>a+b.score,0);
             const deliveryScore = this.assessmentData[1].questions.reduce((a,b)=>a+b.score,0);
             const cultureScore = this.assessmentData[2].questions.reduce((a,b)=>a+b.score,0);
-            const total = this.calculateScore.total;
+            const { total, isSafetyVeto, isManualDrag } = this.calculateScore;
             
             // 2. DIAGNOSE THE "BURNING PLATFORM" (Weakest Link)
+            // Five answers of 1 to 5 give a section 5 to 25. Below 15 its average is under 3.
+            // When no section is that low, a veto or penalty still points to its own section.
+            const weakest = Math.min(cultureScore, dataScore, deliveryScore);
+            const weak = weakest < 15;
             let focusArea = "General Optimization";
             let chapterRef = "Chapter 7: The Playbook";
             let specificTask = "Launch a Lighthouse Pilot";
             
-            if (cultureScore <= 8) {
+            if (weak ? cultureScore === weakest : isSafetyVeto) {
                 focusArea = "Toxic Culture";
                 chapterRef = "Chapter 3: Cultural Debt & Chapter 8: Leadership";
                 specificTask = "Run a 'Bad News' Audit (kill the Green Light lies).";
-            } else if (dataScore <= 8) {
+            } else if (weak && dataScore === weakest) {
                 focusArea = "Data Swamp";
                 chapterRef = "Chapter 2: Data Millstone & Chapter 5: Governance";
                 specificTask = "Map the 'Horror Path' of a single report.";
-            } else if (deliveryScore <= 8) {
+            } else if (weak || isManualDrag) {
                 focusArea = "Waterfall Process";
                 chapterRef = "Chapter 4: Agile Mindset & Chapter 6: Project to Product";
                 specificTask = "Automate one compliance check in the CI/CD pipeline.";
@@ -4741,14 +4796,30 @@ acShowControls() {
             
             doc.setTextColor(255, 255, 255);
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(22);
         
             // Dynamic Title Logic
             const title = this.teamManager && this.teamManager.activeTeam 
                 ? `TEAM PLAYBOOK: ${this.teamManager.activeTeam.name.toUpperCase()}` 
                 : "TRANSFORMATION PLAYBOOK";
             
-            doc.text(title, 105, 20, null, "center");
+            // A team name can be long, or in a script the built-in PDF fonts do not have.
+            // Shrink it to fit, then wrap. Such letters are drawn the way the browser shows them.
+            const { needsShaping, shapedText } = window.PdfText;
+            const complex = needsShaping(title);
+            let size = 22;
+            let shaped = shapedText(size, true);
+            doc.setFontSize(size);
+            while (size > 12 && (complex ? shaped.width(title) : doc.getTextWidth(title)) > 180) {
+                doc.setFontSize(--size);
+                shaped = shapedText(size, true);
+            }
+            const titleLines = complex ? shaped.wrap(title, 180) : doc.splitTextToSize(title, 180);
+            if (titleLines.length > 2) titleLines.splice(1, titleLines.length, titleLines[1] + '...');
+            titleLines.forEach((line, i) => {
+                const y = titleLines.length > 1 ? 14 + i * 7 : 20;
+                if (complex) shaped.draw(doc, line, 105, y, 'center', '#ffffff');
+                else doc.text(line, 105, y, null, "center");
+            });
             
             doc.setFontSize(10);
             doc.setFont("helvetica", "normal");
@@ -5054,6 +5125,8 @@ TONE: Professional, objective, high-agency.`;
             this.assessmentSubmitted = false; 
             this.percentileResult = null;
             this.teamManager.submission = null;
+            window.browserSecret.forget('bilingual_team_answer'); // The next answers count as a new respondent.
+            window.safeStorage.remove('bilingual_team_role');
             try { localStorage.removeItem('bilingual_scores'); } catch(e){} 
             this.assessmentData.forEach(s => s.questions.forEach(q => q.score = 3)); 
         },
@@ -5072,77 +5145,60 @@ async submitAndBenchmark() {
             this.benchmarkLoading = true;
             const myScore = this.calculateScore.total;
             let total = 0;
-            let lower = 0;
-            let source = "Live Satellite"; // Default source
+            let higher = 0;
 
             try {
-                // 2. Try Supabase (Online Mode)
-                if (this.supabase) {
-                    // A. Upload your score
-                    await this.supabase.from('benchmarks').insert({ 
-                        score: myScore, 
-                        industry: this.selectedIndustry 
-                    });
+                if (!this.supabase) throw new Error("Supabase not initialized");
+                // 2. Upload your score
+                await this.supabase.from('benchmarks').insert({ 
+                    score: myScore, 
+                    industry: this.selectedIndustry 
+                });
 
-                    // B. Get counts from DB
-                    const { count: dbTotal } = await this.supabase
-                        .from('benchmarks')
-                        .select('*', { count: 'exact', head: true });
-                    
-                    const { count: dbLower } = await this.supabase
-                        .from('benchmarks')
-                        .select('*', { count: 'exact', head: true })
-                        .lt('score', myScore);
+                // 3. Get counts from DB
+                const { count: dbTotal } = await this.supabase
+                    .from('benchmarks')
+                    .select('*', { count: 'exact', head: true });
+                
+                const { count: dbHigher } = await this.supabase
+                    .from('benchmarks')
+                    .select('*', { count: 'exact', head: true })
+                    .gt('score', myScore);
 
-                    if (dbTotal !== null && dbLower !== null) {
-                        total = dbTotal;
-                        lower = dbLower;
-                    } else {
-                        throw new Error("Database returned null");
-                    }
-                } else {
-                    throw new Error("Supabase not initialized");
-                }
-
+                if (dbTotal == null || dbHigher == null) throw new Error("Database returned null");
+                total = dbTotal;
+                higher = dbHigher;
             } catch (err) {
-                // 3. Fallback to Offline Mode (If DB fails or is blocked)
-                console.warn("Switching to Offline Benchmarks:", err);
-                source = "Offline Database";
-
-                // Use the variable we created at the bottom of the file
-                if (typeof offlineBenchmarks !== 'undefined') {
-                    total = offlineBenchmarks.length;
-                    // Count how many people in the list have a lower score than you
-                    lower = offlineBenchmarks.filter(b => b.score < myScore).length;
-                } else {
-                    _toast("Could not connect to benchmark database.", 'error');
-                    this.benchmarkLoading = false;
-                    return;
-                }
+                // Without the real audits there is nothing to rank against.
+                console.warn("Benchmark unavailable:", err);
+                _toast("Could not connect to benchmark database.", 'error');
+                this.benchmarkLoading = false;
+                return;
             }
 
-            // 4. Calculate Percentile (Same math for both Online & Offline)
+            // 4. A handful of audits says nothing about the market
             this.totalBenchmarks = total;
-            let percentile = 0;
-            if (total > 0) {
-                const betterThanPercentage = (lower / total) * 100;
-                percentile = Math.max(1, Math.round(100 - betterThanPercentage));
+            const minimum = 10;
+            if (total < minimum) {
+                this.percentileResult = {
+                    rank: 'Not ranked yet',
+                    msg: `A ranking needs at least ${minimum} audits. Audits so far: ${total}.`
+                };
+                this.benchmarkLoading = false;
+                return;
             }
 
-            // 5. Generate Message based on Percentile
+            // 5. Your place counts from the top. Only a higher score ranks ahead of you, a tie does not.
+            const percentile = Math.min(100, Math.max(1, Math.round((higher + 1) / total * 100)));
+
+            // 6. Generate Message based on Percentile
             let msg = "";
             if (percentile <= 20) msg = "You are leading the market. Your architecture is an asset.";
             else if (percentile >= 50) msg = "You are lagging behind the Fintech Tsunami. Immediate intervention required.";
             else msg = "You are in the pack. Transformation is critical to survive.";
 
-            // 6. Display Result
-            this.percentileResult = { rank: `Top ${percentile}%`, msg: msg };
-            
-            // Optional: Small toast to show if we used offline data
-            if (source === "Offline Database") {
-                console.log("Benchmark calculated using offline dataset.");
-            }
-            
+            // 7. Display Result
+            this.percentileResult = { ranked: true, rank: `Top ${percentile}%`, msg: msg };
             this.benchmarkLoading = false;
         },
         
@@ -6511,13 +6567,15 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
             },
             summary: { totalCost: 0, hiddenTax: 0, highRiskCount: 0 },
 
+            // Alpine does not start nested objects, so the app calls this when it restores saved data.
             init() {
-                // Load from local storage if available
-                const saved = localStorage.getItem('bilingual_shadow_inventory');
-                if (saved) {
-                    this.inventory = JSON.parse(saved);
+                try {
+                    const saved = JSON.parse(localStorage.getItem('bilingual_shadow_inventory'));
+                    if (!Array.isArray(saved)) return;
+                    // Earlier versions could store a risk of 12.
+                    this.inventory = saved.map(t => ({ ...t, risk: Math.min(10, t.risk) }));
                     this.calculateTotals();
-                }
+                } catch (_) {}
             },
 
             addTool() {
@@ -6540,8 +6598,8 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
                 if (f.dataLevel === 'confidential') risk = 7;
                 if (f.dataLevel === 'restricted') risk = 10; // PII/Financials
                 
-                // Penalty for silos handling restricted data
-                if (risk >= 7 && f.integration === 'silo') risk += 2; // Data leakage risk is higher
+                // Penalty for silos handling confidential or restricted data
+                if (risk >= 7 && f.integration === 'silo') risk = Math.min(10, risk + 2); // Data leakage risk is higher
 
                 // 4. Verdict
                 let verdict = "ALLOW";
@@ -6589,9 +6647,10 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
                 const highRiskTools = this.inventory.filter(t => t.risk >= 8);
                 const siloTools = this.inventory.filter(t => t.integration === 'silo');
                 const totalWaste = this.summary.hiddenTax;
+                const levels = [...new Set(highRiskTools.map(t => t.dataLevel))].join(' and ');
 
                 let focus = "";
-                if (highRiskTools.length > 0) focus = `SECURITY ALERT. We have ${highRiskTools.length} tools handling Restricted Data without IT oversight.`;
+                if (highRiskTools.length > 0) focus = `SECURITY ALERT. We have ${highRiskTools.length} tools handling ${levels} data without IT oversight.`;
                 else if (siloTools.length > 3) focus = `DATA FRAGMENTATION. We have ${siloTools.length} data silos creating manual work.`;
                 else focus = "COST OPTIMIZATION. We are paying a 'Shadow Tax' on unmanaged licenses.";
 
@@ -8970,11 +9029,3 @@ meetingTicker: {
     })); // <--- Closes Alpine.data
 }); // <--- Closes Event Listener
 
-// ------------------------------------------------------------------
-// OFFLINE BENCHMARK DATA (Fallback if Database fails)
-// ------------------------------------------------------------------
-const offlineBenchmarks = [
-    {"score":18,"industry":"Traditional Bank"}, 
-    {"score":25,"industry":"Traditional Bank"}, 
-    {"score":75,"industry":"Neobank"}
-];

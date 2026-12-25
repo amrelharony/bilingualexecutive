@@ -5,10 +5,13 @@
   --link:#006b61; --rule:#d8e0da; --accent:#ae602d;
   background:var(--paper); color:var(--ink); font:100%/1.6 Inter,system-ui,sans-serif;
 }
-:root[data-amr-theme="dark"] {
-  color-scheme:dark;
-  --paper:#102329; --ink:#f7f4eb; --copy:#d6e2dc; --muted:#bbcdcc;
-  --link:#80d7c6; --rule:#344d50; --accent:#e3bc75;
+/* Paper is white in either theme. */
+@media screen {
+  :root[data-amr-theme="dark"] {
+    color-scheme:dark;
+    --paper:#102329; --ink:#f7f4eb; --copy:#d6e2dc; --muted:#bbcdcc;
+    --link:#80d7c6; --rule:#344d50; --accent:#e3bc75;
+  }
 }
 * {box-sizing:border-box}
 body {margin:0}

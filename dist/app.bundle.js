@@ -104,7 +104,7 @@
 
         // Forge. Each model owns its nonlinear calculations and rounding.
         goldilocks: plan('score','Gate score','/10',[choice('checks.*','Met')]),
-        mmr: plan('total','Reinvention','/25',[score('snapshot.*')]),
+        mmr: plan('total','Reinvention','/25',[n('snapshot.timeApproving','Time Approving · Score',1,5,1,-1),score('snapshot.rulesAuthored','Rules Authored · Score'),score('snapshot.blockersRemoved','Blockers Removed · Score'),score('snapshot.translation','Translation · Score'),score('snapshot.redKilled','Red Killed · Score')]),
         storyboard: plan('authenticity','Authenticity','/100',[score('frames.*.customerEmotion','Customer emotion')]),
         'three-r': plan('totalCost','Total cost','$K',[n('roles.*.headcount','Headcount'),n('roles.*.automatability','Automatability',0,1,.05),score('roles.*.technical','Technical skills')],metric('buckets.RETRAIN','Retrain assignments')),
         shields: plan('volumeCap.capitalImpactPct','Capital impact','%',[n('volume.customerCap','Customer cap',0,null,1,0),pct('volume.assumedDefault','Assumed default'),n('volume.valuePerTxn','Transaction value ($K)',0,null,.1,0)],metric('volumeCap.stressLossM','Stress loss','$M')),
@@ -516,7 +516,8 @@ document.addEventListener('alpine:init', () => {
             .replace(/^\+/, '');
         // Accept groups only when unambiguous. A lone comma before three
         // digits could mean thousands OR a decimal. Ask instead of guessing.
-        if (/^-?\d{1,3}(?:,\d{3})+\.\d+$/.test(text)) text = text.replaceAll(',', '');
+        // Two or more groups can only be thousands.
+        if (/^-?\d{1,3}(?:,\d{3})+\.\d+$/.test(text) || /^-?\d{1,3}(?:,\d{3}){2,}$/.test(text)) text = text.replaceAll(',', '');
         if (/^-?\d{1,3}(?:[ \u00a0\u202f٬]\d{3})+(?:[٫.,]\d+)?$/.test(text)) {
             text = text.replace(/[ \u00a0\u202f٬]/g, '');
         }
@@ -664,6 +665,7 @@ document.addEventListener('alpine:init', () => {
     const valid=s=>Object.hasOwn(names,s);
     const target=()=>new URL(location.href).searchParams.get('section');
     const layer=()=>history.state?.bookLayer;
+    const panels=['guestbook','presence'];
     function saveFilters(a) {
         if (a.viewMode!=='tools'||a.currentTab!=='dashboard'||location.hash||a.vipTerminal.active) return;
         const state={...history.state,bookDirectory:{group:a.currentGroup,query:String(a.toolQuery).slice(0,120),filter:a.toolFilter}};
@@ -683,7 +685,8 @@ document.addEventListener('alpine:init', () => {
     function move(a,section,opts={}) {
         if (opts.restoring || !valid(section) || location.hash) return;
         const url=new URL(location.href);
-        if (section==='ebook') url.searchParams.delete('section');
+        // A challenge link that names no section opens the audit, so Book is named beside one.
+        if (section==='ebook' && !url.searchParams.has('challenger')) url.searchParams.delete('section');
         else url.searchParams.set('section',section);
         url.searchParams.delete('welcome');
         const replace=opts.replace||layer()||current(a)===section||history.state?.bookChapter;
@@ -744,7 +747,7 @@ document.addEventListener('alpine:init', () => {
         });
     }
     function opened(name,extra={}) {
-        if(location.hash||layer()===name||history.state?.bookOverlay)return;
+        if((location.hash&&!panels.includes(name))||layer()===name||history.state?.bookOverlay)return;
         if (!layer()) {
             const a=window.Alpine?.$data(document.querySelector('.app-shell'));
             if(a && !a.activeChapterId) history.replaceState({...history.state,
@@ -755,6 +758,13 @@ document.addEventListener('alpine:init', () => {
     }
     function close(name) {
         if(layer()===name) history.back();
+    }
+    // The home page keeps its own entry. Behind it, Book 1 waits on its first page.
+    function showHome(a) {
+        a.navigateToSection('ebook',{restoring:true});
+        window.isSeriesHome=a.showLanding=true;
+        title(a);
+        a.$nextTick(()=>requestAnimationFrame(()=>document.querySelector('.welcome-enter')?.focus({preventScroll:true})));
     }
     function install(a) {
         if(layer()) {
@@ -768,10 +778,16 @@ document.addEventListener('alpine:init', () => {
             if(!v) close('vip');
         });
         a.$watch('$store.gamification.showProfile',v=>v?opened('profile'):close('profile'));
+        for(const panel of panels) a.$watch('$store.'+panel+'.showPanel',v=>v?opened(panel):close(panel));
         window.addEventListener('popstate',e=>{
+            // These panels open over any page, a tool included, so they come first.
+            for(const panel of panels){
+                const store=Alpine.store(panel),open=e.state?.bookLayer===panel;
+                if(store&&store.showPanel!==open)store.showPanel=open;
+            }
             // A cross-collection jump may change the query and hash together.
             // Browsers need not dispatch hashchange for that traversal.
-            if (a.toolRouteId && location.hash.startsWith('#tool/') &&
+            if ((a.toolRouteId || a.showLanding) && location.hash.startsWith('#tool/') &&
                 location.hash!=='#tool/'+a.toolRouteId && !e.state?.bookOverlay) {
                 a.syncToolLocation();
                 return;
@@ -783,7 +799,9 @@ document.addEventListener('alpine:init', () => {
                     a.dismissVipPrompt();
                 return;
             }
-            if(location.hash||e.state?.bookOverlay||e.state?.bookPracticeReturn)return;
+            const fromHome=a.showLanding&&window.isSeriesHome&&!location.hash&&!e.state?.bookHome;
+            if(fromHome)window.isSeriesHome=a.showLanding=false;
+            if(location.hash||e.state?.bookOverlay)return;
             const key=e.state?.bookLayer;
             const dialog=document.querySelector('.tool-finder');
             if(dialog?.open&&key!=='finder')dialog.close();
@@ -793,9 +811,18 @@ document.addEventListener('alpine:init', () => {
             if(key==='profile')profile.showProfile=true;
             if(key==='finder'&&!dialog.open)window.dispatchEvent(new CustomEvent('open-tool-finder'));
             if(key==='vip'&&!a.vipTerminal.active&&!a.isVipMode)a.openVipTerminal('',e.state.layerTarget?.id,e.state.layerTarget?.chapter,e.state.layerTarget?.preview);
-            if(key||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
+            // Leaving a tool changes the hash, and hashchange brings its chapter back.
+            // Between two entries without a hash, nothing else does.
+            const origin=e.state?.bookPracticeReturn;
+            if(origin&&!a.toolRouteId&&(a.viewMode!=='academy'||a.activeChapterId!==origin.chapterId))a.syncToolLocation();
+            if(e.state?.bookHome){
+                if(!a.showLanding)showHome(a);
+                return;
+            }
+            if(fromHome&&e.state?.bookChapter&&!a.activeChapterId)a.openChapter(e.state.bookChapter,{restoring:true});
+            if((key&&!panels.includes(key))||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
             const section=e.state?.bookSection||target();
-            if(valid(section)&&section!==current(a)){
+            if(valid(section)&&(fromHome||section!==current(a))){
                 if(section==='learning')a.openLearningDirectory({restoring:true});
                 else a.navigateToSection(section,{restoring:true});
                 restore(a);
@@ -803,7 +830,7 @@ document.addEventListener('alpine:init', () => {
             }
         });
     }
-    window.BookRoutes={install,move,focus,opened,close,restore,title,valid,target,destination,selectTool};
+    window.BookRoutes={install,move,focus,opened,close,restore,title,valid,target,current,destination,selectTool};
 })();
 
 ;
@@ -889,6 +916,7 @@ document.addEventListener('alpine:init', () => {
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
             if (this.showLanding || this.viewer.active || this.vipTerminal.active || !this.$store.app.onMainScreen) return;
             event.preventDefault();
+            if (document.querySelector('.community-dialog[open]')) return; // one window at a time
             if (this.active) this.$refs.finder.close();
             else this.showFinder();
         },
@@ -1938,6 +1966,7 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             this.history = window.StorageHelpers.load('culture');
+            if (this.history.length) this.renderChart();
         },
 
         submitCheckin() {
@@ -2870,6 +2899,8 @@ document.addEventListener('alpine:init', () => {
         const guides = panels.map((panel, i) => sectionGuide(panel, copy[i], i === 1));
         const validator = inputValidator(inputs, slug);
         const run = inputs.querySelector('[data-forge-run]');
+        // Some tools keep a name field or list buttons above the two panels
+        const above = tool.querySelector('[data-forge-inputs]');
         const stale = document.createElement('div');
         stale.className = 'forge-review-changes';
         stale.hidden = true;
@@ -2976,6 +3007,9 @@ document.addEventListener('alpine:init', () => {
         inputs.addEventListener('input', markChanged);
         inputs.addEventListener('change', markChanged);
         inputs.addEventListener('amr-tool-input', markChanged);
+        above?.addEventListener('click', requestReport, true);
+        above?.addEventListener('input', markChanged);
+        above?.addEventListener('change', markChanged);
         const updateGuide = () => Alpine.nextTick(() => guides[current].update());
         phone.addEventListener('change', updateGuide);
         select(0, false);
@@ -3014,6 +3048,9 @@ document.addEventListener('alpine:init', () => {
             inputs.removeEventListener('input', markChanged);
             inputs.removeEventListener('change', markChanged);
             inputs.removeEventListener('amr-tool-input', markChanged);
+            above?.removeEventListener('click', requestReport, true);
+            above?.removeEventListener('input', markChanged);
+            above?.removeEventListener('change', markChanged);
             phone.removeEventListener('change', updateGuide);
             validator.destroy();
             guides.forEach(guide => guide.card.remove());
@@ -3213,7 +3250,7 @@ window.AmrScenarioModels.register("squad", ({window,document,Alpine,setTimeout,c
             return {
                 velocity: $am("velocity","max",(0),($am("velocity","round",(velocity)))),
                 quality: $am("quality","max",(0),($am("quality","min",(100),(quality)))),
-                alignment: alignment,
+                alignment: $am("alignment","max",(0),(alignment)),
                 overhead: $am("overhead","round",(overhead)),
                 status,
                 statusColor
@@ -3695,9 +3732,13 @@ window.AmrScenarioModels.register("capex", ({window,document,Alpine,setTimeout,c
             const counts = { CapEx: 0, OpEx: 0, Review: 0 };
             const lines = this.input.split('\n').filter(line => line.trim().length);
             const processed = lines.map(ticket => {
-                const lower = ticket.toLowerCase();
-                const assets = this.rules.capex.filter(word => lower.includes(word));
-                const expenses = this.rules.opex.filter(word => lower.includes(word));
+                // Compounds such as createUser, bugfix and rebuild read as two words
+                const lower = ticket.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
+                    .replace(/\b(bug|hot|quick|pre(?!fix)|re|de|up|auto|micro|un)(?=fix|bug|patch|build|creat|launch|implement|train|scal|support|feature)/g, '$1 ');
+                // Whole words with their endings, so "renew" and "newsletter" are not "new"
+                const has = word => new RegExp($am("has","+",('(^|[^a-z])' + word),(word === 'new' ? '' : '(s|es|d|ed|e?rs?|ing|ged|gers?|gy|ging|ations?)?')) + '(?![a-z])').test(lower);
+                const assets = this.rules.capex.filter(has);
+                const expenses = this.rules.opex.filter(has);
                 const balance = $am("balance","-",(assets.length),(expenses.length));
                 let type = 'Review';
                 let reason = 'No matching terms. Check the purpose of the work.';
@@ -3760,22 +3801,22 @@ document.addEventListener('alpine:init', () => {
             cobol: {
                 keywords: ['PERFORM', 'MOVE', 'PIC', 'IDENTIFICATION DIVISION', 'COMP-3'],
                 risks: [
-                    { pattern: /GO\s*TO/i, score: 20, label: "Spaghetti Code (GOTO)" },
-                    { pattern: /HARD-CODED/i, score: 15, label: "Hardcoded Values" },
-                    { pattern: /DATE/i, score: 5, label: "Date Arithmetic Risk" }
+                    { pattern: /\bGO\s*TO\b/g, score: 20, label: "Spaghetti Code (GOTO)" },
+                    { pattern: /HARD-CODED/g, score: 15, label: "Hardcoded Values" },
+                    { pattern: /\bDATE\b/g, score: 5, label: "Date Arithmetic Risk" }
                 ]
             },
             sql: {
                 keywords: ['SELECT', 'FROM', 'WHERE', 'JOIN', 'UNION'],
                 risks: [
-                    { pattern: /CURSOR/i, score: 25, label: "Performance Killer (Cursor)" },
-                    { pattern: /DROP\s+TABLE/i, score: 50, label: "Destructive Command" },
-                    { pattern: /SELECT\s+\*/i, score: 10, label: "Inefficient Query (Select *)" }
+                    { pattern: /\bCURSOR\b/g, score: 25, label: "Performance Killer (Cursor)" },
+                    { pattern: /DROP\s+TABLE/g, score: 50, label: "Destructive Command" },
+                    { pattern: /SELECT\s+\*/g, score: 10, label: "Inefficient Query (Select *)" }
                 ]
             },
             business: {
-                // Words that imply money or rules
-                keywords: ['AMT', 'BAL', 'INT', 'RATE', 'TAX', 'LIMIT', 'CREDIT', 'DEBIT', 'FEE']
+                // Words that imply money or rules. INT counts only inside a name such as INT-RATE: alone it is a data type.
+                keywords: ['AMT', 'AMOUNT', 'BAL', 'BALANCE', 'INTEREST', 'INT(?=[-_])', '[A-Z0-9]+[-_]INT(?![-_])', 'RATE', 'TAX', 'LIMIT', 'CREDIT', 'DEBIT', 'FEE']
             }
         },
 
@@ -3808,16 +3849,19 @@ document.addEventListener('alpine:init', () => {
             const activeRules = detectedLang.includes("COBOL") ? this.patterns.cobol.risks : this.patterns.sql.risks;
             
             activeRules.forEach(rule => {
-                if (rule.pattern.test(code)) {
-                    riskScore += rule.score;
+                // A repeated flaw counts up to three times
+                const hits = (code.match(rule.pattern) || []).length;
+                if (hits) {
+                    riskScore += rule.score * Math.min(3, hits);
                     flaws.push(rule.label);
                 }
             });
 
             // 3. Business Value Scanning (Density of financial terms)
+            const names = this.input.replace(/([a-z])([A-Z])/g, '$1 $2').toUpperCase(); // creditLimit reads as two words
             this.patterns.business.keywords.forEach(word => {
-                // Count occurrences
-                const count = (code.match(new RegExp(word, "g")) || []).length;
+                // Count whole words, so PRINT is not INT and GENERATE is not RATE
+                const count = (names.match(new RegExp('(^|[^A-Z])' + word + '(E?S)?(?![A-Z])', 'g')) || []).length;
                 businessValue += (count * 10);
             });
 
@@ -3910,9 +3954,10 @@ window.AmrScenarioModels.register("flow", ({window,document,Alpine,setTimeout,cl
         },
 
         runMath() {
-            const totalWork = this.steps.reduce((acc, s) => $am("totalWork","+",(acc),(parseFloat(s.work))), 0);
-            const totalWait = this.steps.reduce((acc, s) => $am("totalWait","+",(acc),(parseFloat(s.wait))), 0);
-            const totalLeadTime = $am("totalLeadTime","+",(totalWork),(totalWait));
+            const tidy = n => Number($am("tidy","fixed",(n),(6))); // 0.1 + 0.2 shows as 0.3
+            const totalWork = tidy(this.steps.reduce((acc, s) => $am("totalWork","+",(acc),(parseFloat(s.work))), 0));
+            const totalWait = tidy(this.steps.reduce((acc, s) => $am("totalWait","+",(acc),(parseFloat(s.wait))), 0));
+            const totalLeadTime = tidy($am("totalLeadTime","+",(totalWork),(totalWait)));
 
             // 1. Flow Efficiency Ratio
             // Formula: (Value Add Time / Total Lead Time) * 100
@@ -4158,12 +4203,17 @@ window.AmrScenarioModels.register("ticker", ({window,document,Alpine,setTimeout,
             this.active = true;
             this.paused = false;
             
-            // Update every second
+            // Update every second. Count the real time since the last tick, because
+            // a browser slows the timer of a hidden tab to about one tick a minute.
+            let last = Date.now();
             this.interval = setInterval(() => {
-                this.elapsedSeconds++;
+                const now = Date.now();
+                const seconds = $am("seconds","/",($am("seconds","-",(now),(last))),(1000));
+                last = now;
+                this.elapsedSeconds += seconds;
                 // Calculate cost per second based on current settings
                 const costPerSecond = $am("costPerSecond","/",(this.burnRatePerMinute),(60));
-                this.currentCost += costPerSecond;
+                this.currentCost += $am("currentCost","*",(costPerSecond),(seconds));
             }, 1000);
         },
 
@@ -4185,7 +4235,7 @@ window.AmrScenarioModels.register("ticker", ({window,document,Alpine,setTimeout,
         // Helper to format time (MM:SS)
         formatTime() {
             const mins = Math.floor(this.elapsedSeconds / 60);
-            const secs = this.elapsedSeconds % 60;
+            const secs = Math.floor(this.elapsedSeconds % 60);
             return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
         }
     }));
@@ -4542,6 +4592,27 @@ document.addEventListener('alpine:init', () => {
 ;
 /* ===== js/components/sims/sim-stage.js ===== */
 document.addEventListener('alpine:init', () => {
+    const decision = '[data-sim-choice],[data-sim-option],[data-sim-record],[data-sim-advance]';
+    // A double click is one decision. Games advance at once, so its second
+    // click would answer the next question before the visitor has read it.
+    // The time between clicks decides. Browsers count quick single presses on one spot
+    // as double clicks too, and pressing the same button every week is normal play.
+    let last = { time: -Infinity };
+    document.addEventListener('click', event => {
+        const button = event.target.closest?.('button');
+        if (!event.detail || !button?.closest('[x-sim-stage],.omar-sim')) return; // Enter and Space have detail 0
+        const decides = button.matches(decision);
+        // Only a second press on the same spot is a double click. Right after a decision
+        // it may press nothing there, "Play Again" on the result included.
+        if ((decides || last.decides) && event.timeStamp - last.time < 300 &&
+            Math.hypot(event.clientX - last.x, event.clientY - last.y) < 40) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        last = { time: event.timeStamp, x: event.clientX, y: event.clientY, decides };
+    }, true);
+
     // Each game supplies only the state that advances its decision, never a ticking timer.
     Alpine.directive('sim-stage', (panel, { expression }, { evaluateLater, effect, cleanup }) => {
         const readStage = evaluateLater(expression);
@@ -4593,7 +4664,7 @@ document.addEventListener('alpine:init', () => {
         const visible = node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
         const firstVisible = (root, selector) => [...root.querySelectorAll(selector)].find(visible);
         const remember = event => {
-            if (event.type === 'submit' || event.target.closest('[data-sim-choice],[data-sim-option],[data-sim-record],[data-sim-advance]')) {
+            if (event.type === 'submit' || event.target.closest(decision)) {
                 completed = window.captureBookToolResult(panel);
             }
         };
@@ -4761,6 +4832,13 @@ document.addEventListener('alpine:init', () => {
             }, 1500);
         },
 
+        abort() {
+            clearInterval(this.timer);
+            this.isPlaying = false;
+            this.activeEvent = null;
+            this.activeScenario = null;
+        },
+
         triggerEvent(year) {
             clearInterval(this.timer); // Pause Time
             if (!this.events[year]) return;
@@ -4800,8 +4878,8 @@ document.addEventListener('alpine:init', () => {
 
             this.metrics.profit = Math.round(this.metrics.profit * growth);
             
-            // Efficiency Drifts
-            this.metrics.efficiency = Math.max(30, this.metrics.efficiency + (s.efficiencyGain * 100));
+            // Efficiency Drifts (cost/income ratio: a gain lowers it)
+            this.metrics.efficiency = Math.max(30, this.metrics.efficiency - (s.efficiencyGain * 100));
             
             // Tech Debt Drifts (Fortress rots, others improve slightly)
             if (s.id === 'fortress') this.metrics.techDebt += 5;
@@ -5104,6 +5182,11 @@ document.addEventListener('alpine:init', () => {
                 response = "Exactly. A sandbox is the only way I'd approve AI.";
             }
 
+            // Both meters run from 0 to 100
+            for (const key of ['trust', 'velocity']) {
+                this.metrics[key] = Math.max(0, Math.min(100, this.metrics[key]));
+            }
+
             // 3. Log History
             this.history.push({
                 round: this.round + 1,
@@ -5116,8 +5199,7 @@ document.addEventListener('alpine:init', () => {
 
             // 4. Check Fail State
             if (this.metrics.trust <= 0) {
-                this.active = false;
-                this.outcome = { status: "FIRED", msg: "Marcus shut down the project. You lost all credibility." };
+                this.outcome = { status: "FIRED", msg: "Marcus shut down the project. You lost all credibility.", archetype: "The Gambler" };
                 Alpine.store('gamification')?.trackGameComplete(false);
                 return;
             }
@@ -5452,9 +5534,11 @@ document.addEventListener('alpine:init', () => {
                 hpRemaining: Math.max(0, this.hp)
             };
 
-            // Trigger Leaderboard Save if Won
+            // Trigger Leaderboard Save if Won, otherwise just load the list
             if (status === "PROMOTED") {
                 this.saveScore();
+            } else {
+                this.fetchLeaderboard();
             }
         },
 
@@ -5730,15 +5814,14 @@ window.AmrScenarioModels.register("cognitive", ({window,document,Alpine,setTimeo
 
             // 2. TOTAL COGNITIVE LOAD INDEX (0-100)
             // Weighted: Interruptions (35%), Ambiguity (30%), Meetings (20%), Tools (15%)
-            let rawScore = $am("rawScore","+",($am("rawScore","+",($am("rawScore","+",($am("rawScore","*",(switchLoad),(35))),($am("rawScore","*",(ambiguityLoad),(30))))),($am("rawScore","*",(meetingLoad),(20))))),($am("rawScore","*",(toolLoad),(15))));
-            rawScore = $am("rawScore","*",(rawScore),(2.5)); // Scale to 100
+            const rawScore = $am("rawScore","+",($am("rawScore","+",($am("rawScore","+",($am("rawScore","*",(switchLoad),(35))),($am("rawScore","*",(ambiguityLoad),(30))))),($am("rawScore","*",(meetingLoad),(20))))),($am("rawScore","*",(toolLoad),(15))));
             const loadScore = $am("loadScore","min",(100),($am("loadScore","round",(rawScore))));
 
             // 3. FINANCIAL IMPACT (THE "COGNITIVE TAX")
             // Assumption: Avg blended rate $80/hr. 
             // Wasted time = Re-focus time + Useless meetings + Tool toggling
-            // Refocus time = Interruptions * 15mins
-            const dailyWastedHours = $am("dailyWastedHours","+",($am("dailyWastedHours","+",($am("dailyWastedHours","*",(i.interruptions),(0.25))),($am("dailyWastedHours","*",($am("dailyWastedHours","/",(i.meetings),(5))),(0.2))))),($am("dailyWastedHours","*",(i.tools),(0.05))));
+            // Refocus time = Interruptions * 15mins. No one can lose more than the 8-hour day.
+            const dailyWastedHours = $am("dailyWastedHours","min",(8),($am("dailyWastedHours","+",($am("dailyWastedHours","+",($am("dailyWastedHours","*",(i.interruptions),(0.25))),($am("dailyWastedHours","*",($am("dailyWastedHours","/",(i.meetings),(5))),(0.2))))),($am("dailyWastedHours","*",(i.tools),(0.05))))));
             const weeklyWaste = $am("weeklyWaste","*",(dailyWastedHours),(5));
             const annualCost = $am("annualCost","round",($am("annualCost","*",($am("annualCost","*",($am("annualCost","*",(weeklyWaste),(50))),(80))),(i.teamSize)))); // 50 weeks, $80/hr
 
@@ -6179,6 +6262,10 @@ window.AmrScenarioModels.register("regsim", ({window,document,Alpine,setTimeout,
             const exposure = $am("exposure","*",(maxFine),($am("exposure","-",(1),($am("exposure","/",(i.dataGovernance),(100)))))); // Better gov reduces prob
 
             this.analysis = {
+                // The sliders can move after the run, so keep what this result was based on
+                legacyScore: i.legacyScore,
+                dataGovernance: i.dataGovernance,
+                multiplier: $am("multiplier","*",(legacyMult),(govMult)),
                 cost: $am("cost","round",(estCost)),
                 exposure: $am("exposure","round",(exposure)),
                 timeline: $am("timeline","round",($am("timeline","*",(12),(legacyMult)))), // Months
@@ -6200,14 +6287,14 @@ window.AmrScenarioModels.register("regsim", ({window,document,Alpine,setTimeout,
 We are preparing for **${r.name}** (${r.focus}).
 - **Estimated Implementation Cost:** $${a.cost.toLocaleString()}
 - **Timeline:** ${a.timeline} Months
-- **Technical Complexity:** ${a.complexity} (Due to ${this.inputs.legacyScore}% Legacy Debt).
+- **Technical Complexity:** ${a.complexity} (Due to ${a.legacyScore}% Legacy Debt).
 
 ## THE "BLAST RADIUS" (IMPACTED SYSTEMS)
 ${sysList}
 
 ## YOUR MISSION
 Draft a **Compliance Roadmap** for the Board.
-1. **The Gap Analysis:** Explain why our current setup (Low Data Governance, High Legacy) makes compliance with ${r.name} specifically difficult.
+1. **The Gap Analysis:** Explain why our current setup (${a.dataGovernance}% Data Governance, ${a.legacyScore}% Legacy Debt) makes compliance with ${r.name} specifically difficult.
 2. **The "Must-Do" Projects:** Define the top 3 technical initiatives we must fund immediately to avoid the fine exposure of ~$${$am("generateCompliancePrompt","fixed",($am("generateCompliancePrompt","/",(a.exposure),(1000000))),(1))}M.
 3. **The Opportunity:** How can we use this mandatory spend to actually modernize the bank (e.g. "Use DORA to finally move to Cloud")?
 
@@ -6570,7 +6657,7 @@ window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,
             // Worst 3 touchpoints by weighted gap
             const worstFirst = [...analyzed].sort((a, b) => $am("worstFirst","-",(b.weightedGap),(a.weightedGap)));
             const worst3 = worstFirst.slice(0, 3);
-            const criticalCount = $am("criticalCount","count",(analyzed.filter(t => $am("criticalCount",">=",(t.weightedGap),(6))).length));
+            const criticalCount = $am("criticalCount","count",(analyzed.filter(t => $am("criticalCount",">",(t.weightedGap),(5))).length)); // every row labelled Critical or Severe
 
             // Overall verdict
             let verdict, verdictColor;
@@ -6624,7 +6711,7 @@ window.AmrScenarioModels.register("expgap", ({window,document,Alpine,setTimeout,
 - **Total Weighted Gap:** ${r.totalWeightedGap} points
 - **Estimated Churn Risk:** ${r.churnRiskPct}% of digitally active customers
 - **Verdict:** ${r.verdict}
-- **Critical Gaps (weighted 6+):** ${r.criticalCount} touchpoints
+- **Critical Gaps (weighted above 5):** ${r.criticalCount} touchpoints
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} CX Debt ${this.historyTrend.label} vs last assessment` : ''}
 
 ## TOUCHPOINT SCORES (impact-weighted)
@@ -6862,10 +6949,10 @@ window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeou
             const regulatoryMoat = getScore('Regulatory Moat');
 
             // Computed interdependent metrics
-            const networkEffectScore = $am("networkEffectScore","/",($am("networkEffectScore","round",($am("networkEffectScore","*",($am("networkEffectScore","/",($am("networkEffectScore","*",(apiOpenness),(ecosystemPartners))),(10))),(100))))),(100));
-            const platformLockIn = $am("platformLockIn","/",($am("platformLockIn","round",($am("platformLockIn","*",($am("platformLockIn","*",($am("platformLockIn","*",($am("platformLockIn","-",(1),($am("platformLockIn","/",(dataPortability),(5))))),($am("platformLockIn","-",(1),($am("platformLockIn","/",(switchingCosts),(5))))))),(100))),(10))))),(10));
+            const networkEffectScore = $am("networkEffectScore","/",($am("networkEffectScore","round",($am("networkEffectScore","*",($am("networkEffectScore","/",($am("networkEffectScore","*",(apiOpenness),(ecosystemPartners))),(5))),(100))))),(100));
+            const platformLockIn = $am("platformLockIn","/",($am("platformLockIn","round",($am("platformLockIn","*",($am("platformLockIn","*",($am("platformLockIn","*",($am("platformLockIn","-",(1),($am("platformLockIn","/",(dataPortability),(5))))),($am("platformLockIn","/",(switchingCosts),(5))))),(100))),(10))))),(10));
             // Note: low platformLockIn = customers can leave easily = high displacement risk
-            const displacementRisk = $am("displacementRisk","/",($am("displacementRisk","round",($am("displacementRisk","*",($am("displacementRisk","*",(platformLockIn),($am("displacementRisk","-",(1),($am("displacementRisk","/",(regulatoryMoat),(5))))))),(10))))),(10));
+            const displacementRisk = $am("displacementRisk","/",($am("displacementRisk","round",($am("displacementRisk","*",($am("displacementRisk","*",($am("displacementRisk","-",(100),(platformLockIn))),($am("displacementRisk","-",(1),($am("displacementRisk","/",(regulatoryMoat),(5))))))),(10))))),(10));
 
             const analyzed = this.dimensions.map(d => {
                 const score = $am("analyzed","max",(1),($am("analyzed","min",(5),(parseInt(d.score) || 3))));
@@ -6938,9 +7025,9 @@ window.AmrScenarioModels.register("superapp", ({window,document,Alpine,setTimeou
 - **Platform Displacement Score:** ${r.displacementScore}/100
 - **Risk Tier:** ${r.tier}
 - **Assessment:** ${r.tierDescription}
-- **Network Effect Score:** ${r.networkEffectScore}/5 (API Openness x Ecosystem Partners / 10)
+- **Network Effect Score:** ${r.networkEffectScore}/5 (API Openness x Ecosystem Partners / 5)
 - **Platform Lock-In:** ${r.platformLockIn}% (low = customers leave easily)
-- **Displacement Risk Index:** ${r.displacementRisk} (lock-in x regulatory gap)
+- **Displacement Risk Index:** ${r.displacementRisk} ((100 - lock-in) x regulatory gap)
 ${this.historyTrend.label !== 'insufficient' ? `- **Trend:** ${this.historyTrend.arrow} Displacement risk ${this.historyTrend.label}` : ''}
 
 ## DIMENSION SCORES
@@ -6954,14 +7041,14 @@ ${benchLines}
 ${weakDims || 'None identified'}
 
 ## COMPUTED METRICS EXPLANATION
-- Network Effect = (API Openness x Ecosystem Partners) / 10 = ${r.networkEffectScore}
-- Platform Lock-In = (1 - DataPortability/5) x (1 - SwitchingCosts/5) x 100 = ${r.platformLockIn}%
-- Displacement Risk = Lock-In x (1 - RegulatoryMoat/5) = ${r.displacementRisk}
+- Network Effect = (API Openness x Ecosystem Partners) / 5 = ${r.networkEffectScore}
+- Platform Lock-In = (1 - DataPortability/5) x (SwitchingCosts/5) x 100 = ${r.platformLockIn}%
+- Displacement Risk = (100 - Lock-In) x (1 - RegulatoryMoat/5) = ${r.displacementRisk}
 
 ## MISSION
 1. ${r.biggestThreat.name} outscores you by ${r.biggestThreat.avgDelta} points on average. Analyze specifically which dimensions ${r.biggestThreat.name} dominates and what your bank must do to close each gap.
-2. Your network effect score is ${r.networkEffectScore}/5. Propose 3 non-financial services to embed that would increase this to 3.5+.
-3. Platform lock-in is only ${r.platformLockIn}%. Design 3 value-added features that increase switching costs WITHOUT harming customer experience.
+2. Your network effect score is ${r.networkEffectScore}/5. ${$am("generatePrompt","<",(r.networkEffectScore),(3.5)) ? 'Propose 3 non-financial services to embed that would increase this to 3.5+.' : 'It already meets the 3.5 target. Propose 3 non-financial services to embed that would defend it.'}
+3. Platform lock-in is ${r.platformLockIn}%. Design 3 value-added features that increase switching costs WITHOUT harming customer experience.
 4. Should this bank pursue a "become the super-app" strategy or a "best-in-class niche" strategy? Argue both sides with financial projections.
 
 TONE: Platform economics expert, strategic, forward-looking.`;
@@ -7685,7 +7772,7 @@ window.AmrScenarioModels.register("batchgauge", ({window,document,Alpine,setTime
             this.$nextTick(() => {
                 this.chartInstance = window.ChartHelpers.renderBarChart(
                     'batchGaugeChart', labels, datasets, this.chartInstance,
-                    { horizontal: true, yMax: 10 }
+                    { horizontal: true, xMax: 10 }
                 );
             });
 
@@ -7860,7 +7947,7 @@ window.AmrScenarioModels.register("psysafety", ({window,document,Alpine,setTimeo
                         this.result.values,
                         this.result.benchmarkStage4,
                         this._chartInst,
-                        { title: 'Psychological Safety vs Stage 4 Benchmark' }
+                        { title: 'Psychological Safety vs Stage 4 Benchmark', benchmarkLabel: 'Stage 4 benchmark' }
                     );
                 }
             });
@@ -8188,8 +8275,8 @@ window.AmrScenarioModels.register("blameidx", ({window,document,Alpine,setTimeou
             // Learning velocity
             const learningVelocity = $am("learningVelocity",">",(incidentsAnalyzed),(0)) ? $am("learningVelocity","round",($am("learningVelocity","*",($am("learningVelocity","/",(improvementsMade),(incidentsAnalyzed))),(100)))) : 0;
 
-            // Blame cost
-            const blameCost = $am("blameCost","round",($am("blameCost","*",($am("blameCost","*",($am("blameCost","*",(this.avgResolutionHours),($am("blameCost","+",(1),(blameFactor))))),(this.hourlyRate))),(incidentsAnalyzed))));
+            // Blame cost: only the resolution time that blame adds
+            const blameCost = $am("blameCost","round",($am("blameCost","*",($am("blameCost","*",($am("blameCost","*",(this.avgResolutionHours),(blameFactor))),(this.hourlyRate))),(incidentsAnalyzed))));
 
             // Per-question aggregates for radar
             const questionAgg = this.questionDefs.map(q => {
@@ -8248,7 +8335,7 @@ Blame Index: ${r.blameIndex}/100 (0=pure learning, 100=punitive)
 Learning Score: ${r.learningScore}/100
 Ford RAG Stage: ${r.fordRAG} -- ${r.fordDesc}
 Learning Velocity: ${r.learningVelocity}% (${r.improvementsMade} process changes / ${this.incidents.length} incidents)
-Blame Cost: $${r.blameCost.toLocaleString()} (${this.avgResolutionHours}hr avg resolution x (1 + ${$am("generatePrompt","fixed",(r.blameFactor),(2))} blame factor) x $${this.hourlyRate}/hr x ${this.incidents.length} incidents)
+Blame Cost: $${r.blameCost.toLocaleString()} (${this.avgResolutionHours}hr avg resolution x ${$am("generatePrompt","fixed",(r.blameFactor),(2))} blame factor x $${this.hourlyRate}/hr x ${this.incidents.length} incidents)
 ${trend}
 
 ### Incident Analysis:
@@ -8499,13 +8586,13 @@ window.AmrScenarioModels.register("govgap", ({window,document,Alpine,setTimeout,
             const dragCoefficient = $am("dragCoefficient","min",(governanceDrag),(0.95));
 
             // Effective velocity
-            const effectiveVelocity = $am("effectiveVelocity","round",($am("effectiveVelocity","*",(rawVelocity),($am("effectiveVelocity","-",(1),(dragCoefficient))))));
+            const effectiveVelocity = $am("effectiveVelocity","/",($am("effectiveVelocity","round",($am("effectiveVelocity","*",($am("effectiveVelocity","*",(rawVelocity),($am("effectiveVelocity","-",(1),(dragCoefficient))))),(10))))),(10));
 
-            // Velocity waste percentage
-            const velocityWastePct = $am("velocityWastePct","round",($am("velocityWastePct","*",($am("velocityWastePct","/",($am("velocityWastePct","-",(rawVelocity),(effectiveVelocity))),(rawVelocity))),(100))));
+            // Velocity waste percentage, from the drag itself so a small team's loss is not rounded away
+            const velocityWastePct = $am("velocityWastePct","round",($am("velocityWastePct","*",(dragCoefficient),(100))));
 
             const sprintsPerYear = $am("sprintsPerYear","/",(364),(sprintDays)); // 52 weeks of calendar days
-            const annualWasteCost = $am("annualWasteCost","round",($am("annualWasteCost","*",($am("annualWasteCost","*",($am("annualWasteCost","*",($am("annualWasteCost","/",(velocityWastePct),(100))),(teamCount))),(sprintCost))),(sprintsPerYear))));
+            const annualWasteCost = $am("annualWasteCost","round",($am("annualWasteCost","*",($am("annualWasteCost","*",($am("annualWasteCost","*",(dragCoefficient),(teamCount))),(sprintCost))),(sprintsPerYear))));
 
             // Bottleneck ranking
             const bottleneckRanking = steps.filter(step => $am("bottleneckRanking",">",(step.waitDays),(0))).sort((a, b) => $am("bottleneckRanking","-",(b.waitDays),(a.waitDays)));
@@ -8580,7 +8667,7 @@ Governance Drag: ${r.governanceDrag} (total wait / sprint duration)
 Total Approval Wait: ${r.totalApprovalWait} days per sprint (of ${this.inputs.sprintDurationDays} day sprint)
 Raw Velocity: ${r.rawVelocity} pts -> Effective: ${r.effectiveVelocity} pts
 Velocity Waste: ${r.velocityWastePct}%
-Annual Waste Cost: $${r.annualWasteCost.toLocaleString()} (${r.velocityWastePct}% waste x ${r.teamCount} teams x $${r.sprintCost.toLocaleString()}/sprint x ${Number($am("generatePrompt","fixed",(r.sprintsPerYear),(2)))} sprints/yr over 52 weeks)
+Annual Waste Cost: $${r.annualWasteCost.toLocaleString()} (waste share before rounding x ${r.teamCount} teams x $${r.sprintCost.toLocaleString()}/sprint x ${Number($am("generatePrompt","fixed",(r.sprintsPerYear),(2)))} sprints/yr over 52 weeks)
 ${trend}
 
 ### Bottleneck Ranking (by wait time):
@@ -8686,12 +8773,17 @@ window.AmrScenarioModels.register("dodaudit", ({window,document,Alpine,setTimeou
             } else if ($am("coverageScore","<",(coverageScore),(60))) {
                 maturityTier = 'Developing'; tierColor = 'text-warn';
                 tierDesc = 'Significant gaps. Critical items may be missing. Risky to ship.';
+            } else if (criticalGaps.length) {
+                // A high share of ticked items cannot cover for an open critical one.
+                maturityTier = 'Solid with critical gaps'; tierColor = 'text-warn';
+                tierDesc = 'Good coverage, but critical items are open. Close them before you ship.';
             } else if ($am("coverageScore","<",(coverageScore),(80))) {
                 maturityTier = 'Solid'; tierColor = 'text-primary';
                 tierDesc = 'Good coverage. Some gaps remain but risk is manageable.';
             } else {
                 maturityTier = 'Exemplary'; tierColor = 'text-green-400';
-                tierDesc = 'Full DoD coverage. Ship with confidence.';
+                tierDesc = $am("tierDesc","===",(coverageScore),(100)) ? 'Full DoD coverage. Ship with confidence.'
+                    : 'All critical items are covered. Ship with confidence.';
             }
 
             const weakest = [...categoryResults].sort((a, b) => $am("weakest","-",(a.weightedScore),(b.weightedScore)))[0];
@@ -9194,7 +9286,7 @@ window.AmrScenarioModels.register("p2pready", ({window,document,Alpine,setTimeou
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'p2pRadarChart', radarLabels, radarValues, radarBenchmarks, this.chartInstance,
-                        { title: 'P2P Readiness vs Product-Led Benchmark' }
+                        { title: 'P2P Readiness vs Product-Led Benchmark', benchmarkLabel: 'Product-led benchmark' }
                     );
                 }
             });
@@ -9259,8 +9351,7 @@ window.AmrScenarioModels.register("tshape", ({window,document,Alpine,setTimeout,
 
         addMember() {
             if ($am("addMember",">=",(this.members.length),(6))) return;
-            const n = $am("addMember","+",(this.members.length),(1));
-            this.members.push({ name: 'Member ' + n, depth: 5, breadth: { business: 3, tech: 3, data: 3, leadership: 3 } });
+            this.members.push({ name: window.RadarRows.next(this.members, 'Member'), depth: 5, breadth: { business: 3, tech: 3, data: 3, leadership: 3 } });
         },
 
         removeMember(index) {
@@ -9497,7 +9588,7 @@ window.AmrScenarioModels.register("maturity", ({window,document,Alpine,setTimeou
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'maturityRadarChart', radarLabels, radarValues, radarBenchmarks, this.chartInstance,
-                        { title: 'Maturity vs Adaptive Org Benchmark' }
+                        { title: 'Maturity vs Adaptive Org Benchmark', benchmarkLabel: 'Adaptive organization' }
                     );
                 }
             });
@@ -9790,9 +9881,9 @@ window.AmrScenarioModels.register("readiness", ({window,document,Alpine,setTimeo
                 focus,
                 radarLabels: ['Data', 'Delivery', 'Culture'],
                 radarValues: [
-                    $am("radarValues","round",($am("radarValues","*",($am("radarValues","/",(subA),(25))),(5)))),
-                    $am("radarValues","round",($am("radarValues","*",($am("radarValues","/",(subB),(25))),(5)))),
-                    $am("radarValues","round",($am("radarValues","*",($am("radarValues","/",(subC),(25))),(5))))
+                    $am("radarValues","/",(subA),(5)),
+                    $am("radarValues","/",(subB),(5)),
+                    $am("radarValues","/",(subC),(5))
                 ],
                 radarBenchmark: [4, 4, 4]
             };
@@ -10011,8 +10102,8 @@ window.AmrScenarioModels.register("goldilocks", ({window,document,Alpine,setTime
             //   Low matter / High build = INTERNAL TOOL (works but doesn't generate political capital)
             //   High matter / Low build = TOO DANGEROUS (Core Banking — complexity crushes the new team)
             //   High matter / High build = GOLDILOCKS (the sweet spot)
-            const valuePct       = $am("valuePct","*",($am("valuePct","/",(this.partCount(1)),(this.partTotal(1)))),(100));
-            const buildPct       = $am("buildPct","*",($am("buildPct","/",($am("buildPct","+",(this.partCount(2)),(this.partCount(3)))),($am("buildPct","+",(this.partTotal(2)),(this.partTotal(3)))))),(100));
+            const valuePct       = $am("valuePct","round",($am("valuePct","*",($am("valuePct","/",(this.partCount(1)),(this.partTotal(1)))),(100))));
+            const buildPct       = $am("buildPct","round",($am("buildPct","*",($am("buildPct","/",($am("buildPct","+",(this.partCount(2)),(this.partCount(3)))),($am("buildPct","+",(this.partTotal(2)),(this.partTotal(3)))))),(100))));
             let zoneLabel, zoneColor, zoneIcon, zoneDesc;
             if ($am("valuePct",">=",(valuePct),(67)) && $am("buildPct",">=",(buildPct),(67))) {
                 zoneLabel = 'GOLDILOCKS';     zoneColor = 'text-green-400';  zoneIcon = 'fa-bullseye';
@@ -10664,8 +10755,8 @@ window.AmrScenarioModels.register("mmr", ({window,document,Alpine,setTimeout,cle
         // Companion case study: DBS Bank's RED Program (Rules, E-forms, Disjointed processes)
         // — middle managers are rewarded for KILLING stupid rules, not enforcing them.
 
-        // Self-assessment: how much of each Old Way still describes the user today?
-        // 1 = "I'm fully in the New Way", 5 = "I'm completely the Old Way".
+        // Self-assessment, 1-5 each. A high timeApproving is the Old Way.
+        // A high number on the other four is the New Way.
         snapshot: {
             timeApproving:   3, // % of week spent signing off other people's work
             rulesAuthored:   3, // # of automated rules / playbooks I personally authored last quarter
@@ -10733,7 +10824,8 @@ window.AmrScenarioModels.register("mmr", ({window,document,Alpine,setTimeout,cle
             // Aggregate New-Way score: each axis 1-5 → total 5-25.
             // We weight DBS-style "rules killed" the same as the three canonical shifts because the book
             // is explicit that incentivising rule-destruction is the load-bearing move.
-            const total = $am("redKilled","+",($am("translation","+",($am("blockersRemoved","+",($am("timeApproving","+",(s.timeApproving),(s.rulesAuthored))),(s.blockersRemoved))),(s.translation))),(s.redKilled));
+            // Time spent approving is an Old Way habit, so it counts in reverse.
+            const total = $am("redKilled","+",($am("translation","+",($am("blockersRemoved","+",($am("rulesAuthored","+",($am("timeApproving","-",(6),(s.timeApproving))),(s.rulesAuthored))),(s.blockersRemoved))),(s.translation))),(s.redKilled));
 
             // Per-shift readiness based on the relevant snapshot axes.
             const designerScore        = $am("designerScore","round",($am("designerScore","*",($am("designerScore","/",($am("designerScore","+",($am("designerScore","-",(6),(s.timeApproving))),(s.rulesAuthored))),(2))),(20)))); // 20-100
@@ -10870,10 +10962,10 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
 
         init() {
             try {
-                const saved = window.StorageHelpers?.load('storyboard');
-                if (Array.isArray(saved) && saved.length && saved[0].frames) {
-                    this.journeyName = saved[0].journeyName || this.journeyName;
-                    this.frames = saved[0].frames.map((f, i) => ({ ...f, id: i + 1 }));
+                const saved = window.StorageHelpers?.loadLatest('storyboard');
+                if (saved?.frames?.length) {
+                    this.journeyName = saved.journeyName || this.journeyName;
+                    this.frames = saved.frames.map((f, i) => ({ ...f, id: i + 1 }));
                     this.nextId = this.frames.length + 1;
                     return;
                 }
@@ -10931,6 +11023,7 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
             }
 
             const broken = this.frames.filter(f => this.isBrokenFrame(f));
+            const unseen = this.frames.filter(f => f.dashboardStatus === 'na' && $am("unseen","<=",(f.customerEmotion),(2)));
             const avgEmotion = $am("avgEmotion","/",(this.frames.reduce((s, f) => $am("avgEmotion","+",(s),(parseInt(f.customerEmotion) || 0)), 0)),(total));
             const reportedGreen = $am("reportedGreen","count",(this.frames.filter(f => f.dashboardStatus === 'green').length));
             const reportedRedAmber = $am("reportedRedAmber","count",(this.frames.filter(f => f.dashboardStatus === 'red' || f.dashboardStatus === 'amber').length));
@@ -10942,18 +11035,32 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
             // Storyboard Authenticity Score: 100 = perfectly aligned dashboard ↔ reality, 0 = fully lying.
             const authenticity = $am("authenticity","max",(0),($am("authenticity","-",(100),($am("authenticity","*",(lieGap),(3))))));
 
-            // Worst-frame identification.
-            const worstFrame = this.frames.reduce((a, b) => ($am("worstFrame","<=",(a.customerEmotion),(b.customerEmotion)) ? a : b));
+            // Worst-frame identification: a broken frame if there is one, then an unmeasured one, otherwise the least happy step.
+            const worstFrame = (broken.length ? broken : unseen.length ? unseen : this.frames).reduce((a, b) => ($am("worstFrame","<=",(a.customerEmotion),(b.customerEmotion)) ? a : b));
 
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if ($am("runAnalysis","===",(broken.length),(0)) && $am("avgEmotion",">=",(avgEmotion),(3.5))) {
+            if ($am("runAnalysis","===",(broken.length),(0)) && unseen.length) {
+                verdict = 'BLIND DASHBOARD';
+                verdictTitle = 'Blind dashboard: customers suffer where nothing is measured.';
+                verdictDesc = `${unseen.length} of ${total} frame(s) have no data although the customer is frustrated or worse. The authenticity score counts only false Greens.`;
+                action = `Measure "${worstFrame.name}" first. Then run the audit again.`;
+                verdictColor = 'text-amber-400';
+                verdictBg = 'bg-amber-500/15 border-amber-500/40';
+            } else if ($am("runAnalysis","===",(broken.length),(0)) && $am("avgEmotion",">=",(avgEmotion),(3.5))) {
                 verdict = 'AUTHENTIC';
                 verdictTitle = 'Authentic storyboard — dashboard matches reality.';
                 verdictDesc = 'Your reported metrics align with the customer\'s lived experience. Continue running this audit quarterly.';
                 action = 'Make this storyboard a recurring artifact in QBRs. Add a "Pixar review" cadence — refresh frames every 90 days.';
                 verdictColor = 'text-green-400';
                 verdictBg = 'bg-green-500/15 border-green-500/40';
+            } else if ($am("runAnalysis","===",(broken.length),(0))) {
+                verdict = 'HONEST DASHBOARD';
+                verdictTitle = 'Honest dashboard, but the journey needs work.';
+                verdictDesc = `No frame reports Green while the customer suffers. The average emotion is only ${$am("verdictDesc","fixed",(avgEmotion),(1))} out of 5.`;
+                action = `The reporting is sound, so fix the journey. Start with "${worstFrame.name}".`;
+                verdictColor = 'text-amber-400';
+                verdictBg = 'bg-amber-500/15 border-amber-500/40';
             } else if ($am("runAnalysis","<=",(broken.length),(2))) {
                 verdict = 'PARTIAL LIE';
                 verdictTitle = 'Partial Green-Light Lie — small but real divergence.';
@@ -10971,7 +11078,7 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
             }
 
             this.result = {
-                total, broken, avgEmotion: $am("avgEmotion","/",($am("avgEmotion","round",($am("avgEmotion","*",(avgEmotion),(10))))),(10)),
+                total, broken, unseen: $am("unseen","count",(unseen.length)), avgEmotion: $am("avgEmotion","/",($am("avgEmotion","round",($am("avgEmotion","*",(avgEmotion),(10))))),(10)),
                 reportedGreen, reportedRedAmber, lowEmotion, lieGap, authenticity,
                 worstFrame,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
@@ -11006,7 +11113,7 @@ window.AmrScenarioModels.register("storyboard", ({window,document,Alpine,setTime
             const r = this.result;
             const brokenList = r.broken.length
                 ? r.broken.map(f => `- "${f.name}": dashboard ${f.dashboardStatus.toUpperCase()}, customer ${this.emotionMeta(f.customerEmotion).label} — ${f.customerReality || '(no notes)'}`).join('\n')
-                : '(no broken frames — well done)';
+                : r.unseen ? `(none show a false Green, but ${r.unseen} have no data while the customer suffers)` : '(no broken frames)';
 
             return `ACT AS: A Customer Experience Lead applying the Snow White / Storyboard-Audit pattern (book Ch.8) to a banking journey.
 
@@ -11025,7 +11132,7 @@ ${brokenList}
 
 ## YOUR MISSION
 1. **The Pixar reframe** (3 sentences): Translate the worst frame into a 3-sentence emotional vignette as if it were a children's book. Force leadership to FEEL the broken moment.
-2. **The Dashboard Fix**: Propose ONE specific change to the operations dashboard so this broken frame stops showing Green. The change should be measurable in 30 days.
+2. **The Dashboard Fix**: ${r.broken.length ? 'Propose ONE specific change to the operations dashboard so this broken frame stops showing Green. The change should be measurable in 30 days.' : r.unseen ? 'The dashboard has no data for ' + r.unseen + ' frame(s) where the customer suffers. Propose ONE metric that would show the worst one within 30 days.' : 'No frame is broken. Propose ONE specific check that keeps the dashboard this honest.'}
 3. **The Sprint Action**: ${r.action}
 4. **Anti-pattern watch**: Name the failure mode where leadership sees this storyboard, agrees, then ignores it because the dashboard "still looks good."
 5. **The Airbnb Parallel**: Briefly explain the Snow White pattern (Brian Chesky hired a Pixar animator) and how the SAME pattern applies to the broken frame above.
@@ -11076,9 +11183,9 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
 
         init() {
             try {
-                const saved = window.StorageHelpers?.load('three-r');
-                if (Array.isArray(saved) && saved.length && saved[0].roles) {
-                    this.roles = saved[0].roles.map(r => ({ ...r, id: this.nextId++ }));
+                const saved = window.StorageHelpers?.loadLatest('three-r');
+                if (saved?.roles?.length) {
+                    this.roles = saved.roles.map(r => ({ ...r, id: this.nextId++ }));
                     return;
                 }
             } catch (_) {}
@@ -11195,6 +11302,11 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
             if ($am("totalHeadcount","===",(totalHeadcount),(0))) {
                 verdict = 'EMPTY'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10';
                 verdictTitle = 'Add roles to plan'; verdictDesc = ''; action = '';
+            } else if ($am("KEEP","===",(buckets.KEEP),(totalHeadcount))) {
+                verdict = 'NO TRANSITION NEEDED'; verdictColor = 'text-slate-400'; verdictBg = 'bg-slate-500/10 border-slate-500/30';
+                verdictTitle = 'No role needs to move.';
+                verdictDesc = 'Every role is below 60% automatability, so everyone keeps their job in this plan.';
+                action = 'Check the automatability ratings with the people doing the work. Run the plan again when the AI tools change.';
             } else if ($am("releasePct","===",(releasePct),(0)) && $am("totalHeadcount",">",(totalHeadcount),(50))) {
                 verdict = 'DISHONEST PLAN'; verdictColor = 'text-amber-400'; verdictBg = 'bg-amber-500/15 border-amber-500/40';
                 verdictTitle = 'Dishonest plan — no Releases.';
@@ -11206,6 +11318,12 @@ window.AmrScenarioModels.register("three-r", ({window,document,Alpine,setTimeout
                 verdictTitle = 'Bionic Pivot — humans moving up the value chain.';
                 verdictDesc = `${retrainPct}% of affected staff become Customer Success Managers. This is the Nordea / Nora pattern — automate the commodity work to free humans for the premium work.`;
                 action = 'Stand up the Customer Success academy now. The 6-month lead time on retraining means you have to start before the AI deployment, not after.';
+            } else if ($am("runMath","===",($am("RETRAIN","+",(buckets.RETRAIN),(buckets.REDEPLOY))),(0))) {
+                verdict = 'RELEASE ONLY';
+                verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
+                verdictTitle = 'Release only: nobody is retrained or redeployed.';
+                verdictDesc = `${buckets.RELEASE} of ${totalHeadcount} people leave and the plan has no upskilling route.`;
+                action = 'Look again for people with empathy, bank knowledge or technical skills who could move to a new role before you publish this plan.';
             } else {
                 verdict = 'BALANCED 3-R';
                 verdictColor = 'text-blue-400'; verdictBg = 'bg-blue-500/15 border-blue-500/40';
@@ -11361,20 +11479,24 @@ I am asking the committee to approve the $1.4M budget, name the accountable exec
             const lines = text.split(/\r?\n/);
             const bullets = lines.filter(l => /^\s*([\-\*\•]|\d+\.|·)\s/.test(l)).length;
 
-            // Narrative paragraph count: blocks of text separated by blank lines, with at least one full sentence
-            const paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(p => p.length > 0);
+            // Narrative paragraph count: blocks of text with at least one full sentence.
+            // Word and Google Docs paste one line per paragraph; other text has blank lines between them.
+            const onePerLine = !/\n\s*\n/.test(text) || lines.some(l => l.length > 200);
+            const blocks = onePerLine ? lines : text.replace(/^(#+\s.*)$/gm, '$1\n').split(/\n\s*\n/);
+            const paragraphs = blocks.map(p => p.trim()).filter(p => p.length > 0);
             const narrativeParagraphs = paragraphs.filter(p => {
                 // Not just a header, not just a list
                 if (/^#+\s/.test(p)) return false;
                 if (/^\s*([\-\*\•]|\d+\.|·)\s/.test(p)) return false;
                 // Must have at least one period (full sentence)
-                return p.split(/[.!?]+\s/).filter(s => s.trim().length > 20).length >= 1;
+                return /[.!?]/.test(p) && p.split(/[.!?]+\s/).filter(s => s.trim().length > 20).length >= 1;
             });
 
-            // Acronym detection: 2-5 char all-caps tokens that aren't known
+            // Acronym detection: 2-5 char all-caps tokens that aren't known, clock times (6:00 AM) or written out in the memo
             const acronymRegex = /\b[A-Z]{2,5}\b/g;
-            const allAcronyms = (text.match(acronymRegex) || []);
-            const unknownAcronyms = [...new Set(allAcronyms.filter(a => !this.knownAcronyms.includes(a) && !this.knownAcronyms.includes(a.replace(/&/g, ''))))];
+            const allAcronyms = (text.replace(/\d\s*[AP]M\b/g, '').match(acronymRegex) || []);
+            const writtenOut = a => text.includes(`(${a})`) || text.includes(`${a} (${a[0]}`);
+            const unknownAcronyms = [...new Set(allAcronyms.filter(a => !this.knownAcronyms.includes(a) && !this.knownAcronyms.includes(a.replace(/&/g, '')) && !writtenOut(a)))];
             const acronymDensity = wordCount > 0 ? (allAcronyms.length / wordCount * 100).toFixed(1) : 0;
 
             // Decision-anchor check
@@ -11398,13 +11520,23 @@ I am asking the committee to approve the $1.4M budget, name the accountable exec
             // Final clarity grade
             const clarity = Math.round((lengthScore + narrativeScore + bulletPenalty + acronymPenalty + decisionScore) / 5);
 
+            // What a memo with a high total can still get wrong: one part may have scored nothing
+            const gaps = [
+                lengthScore < 100 && `about ${pageEstimate} pages is ${pageEstimate < 4 ? 'shorter' : 'longer'} than the 6-page band`,
+                narrativeScore < 50 && 'it has few full paragraphs',
+                bullets > 5 && `it has ${bullets} bullets`,
+                acronymPenalty < 50 && `${unknownAcronyms.length} acronyms are not written out`,
+                decisionAnchorsFound === 0 && 'it does not clearly ask for a decision'
+            ].filter(Boolean);
+
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
             if (clarity >= 80) {
                 verdict = 'AMAZON-GRADE';
                 verdictTitle = 'Amazon-Grade Memo — clear thinking on the page.';
-                verdictDesc  = 'Length within the 6-page band, dense in narrative paragraphs, light on bullets, decision anchored. This would pass the JPMC / Capital One bar.';
-                action       = 'Read it aloud to a peer. If they can summarise the decision in one sentence after one read, ship it.';
+                verdictDesc  = gaps.length ? `A strong memo, but ${gaps.join(' and ')}.`
+                    : 'Length within the 6-page band, dense in narrative paragraphs, light on bullets, decision anchored. This would pass the JPMC / Capital One bar.';
+                action       = (gaps.length ? 'Fix that first. Then read' : 'Read') + ' it aloud to a peer. If they can summarise the decision in one sentence after one read, ship it.';
                 verdictColor = 'text-green-400';
                 verdictBg    = 'bg-green-500/15 border-green-500/40';
             } else if (clarity >= 55) {
@@ -12111,24 +12243,28 @@ window.AmrScenarioModels.register("vested", ({window,document,Alpine,setTimeout,
             const currentCost        = c.currentModel === 'tnm' ? tnmCost : (c.currentModel === 'fixed' ? fixedCost : outcomeCost);
             const switchSavingM      = c.currentModel === 'outcome' ? 0 : $am("switchSavingM","/",($am("switchSavingM","round",($am("switchSavingM","*",($am("switchSavingM","-",(currentCost),(outcomeCost))),(100))))),(100));
 
+            // Months of the penalty cap that the outages have used. No malus is never a crisis, even with a cap of 0.
+            const usesCap            = months => $am("usesCap",">",(annualMalusM),(0)) && $am("usesCap",">=",(annualMalusM),($am("usesCap","*",(monthlyCapM),(months))));
+            const malusCapUsedPct    = $am("malusCapUsedPct",">",(annualMalusM),(0)) ? $am("malusCapUsedPct","round",($am("malusCapUsedPct","*",($am("malusCapUsedPct","/",(annualMalusM),($am("malusCapUsedPct","*",(monthlyCapM),(12))))),(100)))) : 0;
+
             // Verdict
             let verdict, verdictColor, verdictBg, verdictTitle, verdictDesc, action;
-            if ($am("bonusEligibility",">=",(bonusEligibility),(100)) && $am("annualMalusM","<",(annualMalusM),(monthlyCapM))) {
+            if ($am("bonusEligibility",">=",(bonusEligibility),(100)) && !usesCap(1)) {
                 verdict = 'WIN-WIN';
                 verdictTitle = 'Win-Win — vendor earns the full Bonus Pool, bank gets the savings.';
                 verdictDesc  = `KPI achievement ${$am("verdictDesc","fixed",(weightedAchievement),(0))}%. Bonus paid $${bonusPaidM}M. Malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M. Bank keeps $${$am("verdictDesc","fixed",(bankKeepsM),(2))}M of automation savings.`;
                 action       = 'Lock in this contract structure for the next renewal. This is the Microsoft / Accenture Vested template (30% saved, 99.5% accuracy).';
                 verdictColor = 'text-green-400'; verdictBg = 'bg-green-500/15 border-green-500/40';
-            } else if ($am("bonusEligibility",">=",(bonusEligibility),(60)) && $am("annualMalusM","<",(annualMalusM),($am("monthlyCapM","*",(monthlyCapM),(6))))) {
+            } else if ($am("bonusEligibility",">=",(bonusEligibility),(60)) && !usesCap(6)) {
                 verdict = 'CONTRACT WORKING';
                 verdictTitle = 'Contract working — vendor partially earning bonus, malus tolerable.';
                 verdictDesc  = `KPI achievement ${$am("verdictDesc","fixed",(weightedAchievement),(0))}%. Bonus paid $${bonusPaidM}M of $${$am("verdictDesc","fixed",(maxBonusPoolM),(2))}M max. Malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M.`;
                 action       = 'Identify the lowest-scoring KPI. Hold a vendor QBR specifically about that metric. Adjust the weight only at next contract renewal.';
                 verdictColor = 'text-blue-400'; verdictBg = 'bg-blue-500/15 border-blue-500/40';
-            } else if ($am("annualMalusM",">=",(annualMalusM),($am("monthlyCapM","*",(monthlyCapM),(6))))) {
+            } else if (usesCap(6)) {
                 verdict = 'STABILITY CRISIS';
-                verdictTitle = 'Stability Crisis — vendor is hitting the malus cap.';
-                verdictDesc  = `Annual malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M, very close to the cap of $${$am("verdictDesc","fixed",($am("verdictDesc","*",(monthlyCapM),(12))),(2))}M. The contract is bleeding.`;
+                verdictTitle = `Stability Crisis: outages have used ${malusCapUsedPct}% of the malus cap.`;
+                verdictDesc  = `Annual malus $${$am("verdictDesc","fixed",(annualMalusM),(2))}M, against a yearly cap of $${$am("verdictDesc","fixed",($am("verdictDesc","*",(monthlyCapM),(12))),(2))}M. The contract is bleeding.`;
                 action       = 'Trigger the contract\'s remediation clause. If the vendor cannot bring Sev-1 hours below 4/year, switch to a different vendor at next break clause.';
                 verdictColor = 'text-red-400'; verdictBg = 'bg-red-500/15 border-red-500/40';
             } else {
@@ -12142,7 +12278,7 @@ window.AmrScenarioModels.register("vested", ({window,document,Alpine,setTimeout,
             this.result = {
                 kpiResults, weightedAchievement, bonusEligibility,
                 annualValue, maxBonusPoolM, bonusPaidM,
-                monthlyFeeM, malusPerHrM, monthlyCapM, annualMalusM,
+                monthlyFeeM, malusPerHrM, monthlyCapM, annualMalusM, malusCapUsedPct,
                 savingsM, vendorKeepsM, bankKeepsM,
                 tnmCost, fixedCost, outcomeCost, vendorMargin, switchSavingM,
                 verdict, verdictTitle, verdictDesc, action, verdictColor, verdictBg
@@ -12194,7 +12330,7 @@ ${r.verdictTitle}
 1. **Renewal stance** (3 sentences): Renew, renegotiate, or replace? Justify based on the bonus/malus performance.
 2. **The MS+Accenture parallel**: Briefly explain how Microsoft achieved 30% savings and 99.5% accuracy by letting Accenture KEEP the automation margin. What is the equivalent move here?
 3. **The KPI rebalance**: Identify the worst-performing KPI. Should you adjust the weight, or is the vendor unable to influence it? If the bank is the blocker, name the internal accountability.
-4. **The malus negotiation**: ${$am("generatePrompt",">",(r.annualMalusM),($am("generatePrompt","*",(r.monthlyCapM),(6)))) ? 'Vendor is hitting the malus cap. Either tighten the SLA or switch vendors at the break.' : 'Malus is tolerable; do not waste negotiation capital tightening it further.'}
+4. **The malus negotiation**: ${r.verdict === 'STABILITY CRISIS' ? 'Outages have used ' + r.malusCapUsedPct + '% of the malus cap. Either tighten the SLA or switch vendors at the break.' : 'Malus is tolerable; do not waste negotiation capital tightening it further.'}
 5. **Anti-pattern watch**: Name the failure mode where the bonus pool is "earned" because the bank quietly lowered the targets at last QBR.
 6. **Board ask**: Specify the one decision the board needs to make to unlock the Vested upside.
 
@@ -12454,7 +12590,7 @@ document.addEventListener('alpine:init', () => {
                 desc: 'The application reached the Credit Risk Analyst desk. The analyst is on annual leave for one more week.',
                 choices: [
                     { id: 'wait-back',   label: 'Wait for the analyst to return',                  fx: { stress: 12, day: 7, riskAnalystAvailable: true, applicationStage: 'RiskQueued' }, msg: 'You wait 7 more days for the analyst to return.' },
-                    { id: 'reroute',     label: 'Demand reroute to another analyst',                fx: { stress: 20, day: 3, applicationStage: 'RiskQueued' }, msg: 'After protests, a junior analyst picks it up. Faster, but the junior is less senior — a query is more likely.' },
+                    { id: 'reroute',     label: 'Demand reroute to another analyst',                fx: { stress: 20, day: 1, applicationStage: 'RiskQueued' }, msg: 'After protests, a junior analyst picks it up. Faster, but the junior is less senior — a query is more likely.' },
                     { id: 'manager-call',label: 'Ask the branch manager to call the regional credit head', fx: { stress: 18, day: 4, applicationStage: 'RiskQueued' }, msg: 'The branch manager places one phone call. The application moves to a back-up analyst.' }
                 ]
             },
@@ -12463,7 +12599,7 @@ document.addEventListener('alpine:init', () => {
                 desc: 'The analyst flags a transaction from March that doesn\'t match the tax return. They want clarification — by post.',
                 choices: [
                     { id: 'reply-post',  label: 'Reply by post (only option)',                      fx: { stress: 18, day: 7, applicationStage: 'Queried' }, msg: '7 days lost in the post and re-queue.' },
-                    { id: 'visit-again', label: 'Drive to the branch and clarify in person',         fx: { stress: 14, day: 3, applicationStage: 'Queried' }, msg: 'You explain the March transaction face-to-face. The branch manager faxes the explanation. 3 days lost.' }
+                    { id: 'visit-again', label: 'Drive to the branch and clarify in person',         fx: { stress: 14, day: 1, applicationStage: 'Queried' }, msg: 'You explain the March transaction face-to-face. The branch manager faxes the explanation. 1 day lost.' }
                 ]
             },
             {
@@ -12471,7 +12607,7 @@ document.addEventListener('alpine:init', () => {
                 desc: 'The loan is approved. Now it must move from approval to funded.',
                 choices: [
                     { id: 'wait-fund',   label: 'Wait for funding (2–3 business days)',             fx: { stress: 10, day: 2, applicationStage: 'Funded' }, msg: 'The funds reach your account two days later.' },
-                    { id: 'cash-cheque', label: 'Ask for a cashier\'s cheque so you can take it directly to the supplier', fx: { stress: 15, day: 1, applicationStage: 'Funded' }, msg: 'Branch manager prepares a cheque you can hand over today.' }
+                    { id: 'cash-cheque', label: 'Ask for a cashier\'s cheque so you can take it directly to the supplier', fx: { stress: 15, day: 0, applicationStage: 'Funded' }, msg: 'Branch manager prepares a cheque you can hand over today.' }
                 ]
             }
         ],
@@ -12823,7 +12959,7 @@ document.addEventListener('alpine:init', () => {
                 hertzBenchmark: { spent: 32, outcome: 'sued vendor', codeUsable: 'no' }
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('working-software', this.state.actualPct); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'WORKING_PRODUCT'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('working-software', {
                     actualPct: this.state.actualPct, demoCount, surfacedCount, verdict: verdictKey,
@@ -12910,8 +13046,9 @@ window.AmrScenarioModels.register("nbc", ({window,document,Alpine,setTimeout,cle
 
             // Sum revLiftPctChurn across selected triggers, with diminishing returns
             // (each additional trigger covers less unique churn; max 50% reduction realistic).
+            // The strongest trigger counts in full, so adding one never lowers the total.
             let cumulativeReduction = 0;
-            this.selectedTriggers.forEach((t, i) => {
+            [...this.selectedTriggers].sort((a, b) => $am("revLiftPctChurn","-",(b.revLiftPctChurn),(a.revLiftPctChurn))).forEach((t, i) => {
                 (cumulativeReduction=$am("cumulativeReduction","+",(cumulativeReduction),($am("cumulativeReduction","*",(t.revLiftPctChurn),($am("cumulativeReduction","pow",(0.7),(i))))))); // each subsequent trigger discounted
             });
             const annualAlerts = $am("annualAlerts","*",($am("annualAlerts","*",(this.selectedTriggers.length),(customers))),(0.04));
@@ -13091,8 +13228,6 @@ window.AmrScenarioModels.register("eagles", ({window,document,Alpine,setTimeout,
             const p = this.program;
             if (!($am("totalBranchStaff",">",(p.totalBranchStaff),(0)))) { this.result = null; return; }
             const targetVolunteers = $am("targetVolunteers","round",($am("targetVolunteers","*",(p.totalBranchStaff),($am("targetVolunteers","/",(p.volunteerTargetPct),(100))))));
-            const customerHours    = $am("customerHours","*",(targetVolunteers),(p.customerTeachingHrsPerYr));
-            const customersTaught  = $am("customersTaught","round",($am("customersTaught","/",(customerHours),(0.75)))); // ~45 min per customer interaction
 
             // Reframe quality determines whether you HIT your volunteer target or not.
             // Voluntary, story-celebrated, non-sales-aligned, anti-job-killer = real volunteers.
@@ -13101,6 +13236,8 @@ window.AmrScenarioModels.register("eagles", ({window,document,Alpine,setTimeout,
 
             const realVolunteerRate = $am("realVolunteerRate","round",($am("realVolunteerRate","*",(p.volunteerTargetPct),($am("realVolunteerRate","/",(reframeScore),(100))))));
             const realVolunteers    = $am("realVolunteers","round",($am("realVolunteers","*",(p.totalBranchStaff),($am("realVolunteers","/",(realVolunteerRate),(100))))));
+            const customerHours     = $am("customerHours","*",(realVolunteers),(p.customerTeachingHrsPerYr));
+            const customersTaught   = $am("customersTaught","round",($am("customersTaught","/",(customerHours),(0.75)))); // ~45 min per customer interaction
 
             // Employee engagement lift = sum of selected-skill engagement lifts × reframe quality
             const skillLift  = this.selectedSkills.reduce((s, k) => $am("skillLift","+",(s),(k.engagementLift)), 0);
@@ -13368,7 +13505,7 @@ document.addEventListener('alpine:init', () => {
 
             this.outcome = { verdictKey, title, desc, lesson, color, bg, culture: { ...c } };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('clapforred', c.psychSafety); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'MULALLY_TURNAROUND'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('clapforred', { verdict: verdictKey, culture: { ...c }, timestamp: Date.now() }, 5);
             } catch (_) {}
@@ -13529,7 +13666,7 @@ document.addEventListener('alpine:init', () => {
                 state: { ...s }
             };
 
-            try { Alpine.store('gamification')?.trackGameComplete?.('national-rails', s.defaultChannelClaim); } catch (_) {}
+            try { Alpine.store('gamification')?.trackGameComplete?.(verdictKey === 'DEFAULT_CHANNEL'); } catch (_) {}
             try {
                 window.StorageHelpers?.save('national-rails', { verdict: verdictKey, state: { ...s }, timestamp: Date.now() }, 5);
             } catch (_) {}
@@ -13739,7 +13876,9 @@ window.AmrScenarioModels.register("resisttype", ({window,document,Alpine,setTime
             const avg = $am("avg","/",($am("avg","+",($am("avg","+",($am("avg","+",(q1),(q2))),(q3))),(q4))),(4));
             if ($am("classifyArchetype","<",(q1),(2.5)) && $am("classifyArchetype",">",(q2),(3))) return 'Defender';
             if ($am("classifyArchetype","<",(q3),(2)) && $am("classifyArchetype","<",(q1),(3))) return 'Burned Veteran';
-            if ($am("classifyArchetype","<",(q2),(2)) && $am("classifyArchetype",">",(q4),(3))) return 'Gatekeeper';
+            // Blocking, hoarding or undermining is resistance, however the other answers average out.
+            if ($am("classifyArchetype","<",(q2),(2))) return 'Gatekeeper';
+            if ($am("classifyArchetype","<",(q1),(2.5)) || $am("classifyArchetype","<",(q4),(2.5))) return 'Defender';
             if ($am("classifyArchetype",">",(avg),(3.5))) return 'Ally';
             return 'Neutral';
         },
@@ -13886,18 +14025,19 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
             const stdDev = $am("stdDev","sqrt",($am("stdDev","/",(vals.reduce((s, v) => $am("stdDev","+",(s),($am("stdDev","pow",($am("stdDev","-",(v),(mean))),(2)))), 0)),(vals.length))));
             const balanceScore = $am("balanceScore","max",(0),($am("balanceScore","round",($am("balanceScore","-",(100),($am("balanceScore","*",(stdDev),(2.5))))))));
 
-            // Strategic posture classification per spec
+            // Strategic posture classification per spec. Two quadrants can pass 40%, so the largest one decides.
+            const dominant = this.quadrants.reduce((a, b) => $am("dominant",">=",(alloc[a]),(alloc[b])) ? a : b);
             let posture, postureColor, postureDesc;
-            if ($am("growth",">",(alloc.growth),(40))) {
+            if (dominant === 'growth' && $am("growth",">",(alloc.growth),(40))) {
                 posture = 'Growth Aggressor'; postureColor = 'text-blue-400';
                 postureDesc = 'Betting big on expansion. Watch for compliance debt and operational strain.';
-            } else if ($am("cost",">",(alloc.cost),(40))) {
+            } else if (dominant === 'cost' && $am("cost",">",(alloc.cost),(40))) {
                 posture = 'Efficiency Machine'; postureColor = 'text-yellow-400';
                 postureDesc = 'Cost-focused. Risk of cutting muscle, not just fat. Innovation starves.';
-            } else if ($am("innovation",">",(alloc.innovation),(40))) {
+            } else if (dominant === 'innovation' && $am("innovation",">",(alloc.innovation),(40))) {
                 posture = 'Innovation Lab'; postureColor = 'text-purple-400';
                 postureDesc = 'High R&D bet. Ensure experiments convert to revenue before runway depletes.';
-            } else if ($am("compliance",">",(alloc.compliance),(40))) {
+            } else if (dominant === 'compliance' && $am("compliance",">",(alloc.compliance),(40))) {
                 posture = 'Fortress'; postureColor = 'text-orange-400';
                 postureDesc = 'Defensive posture. May survive regulation but lose market share to agile competitors.';
             } else if ($am("balanceScore",">",(balanceScore),(80))) {
@@ -13905,7 +14045,6 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
                 postureDesc = 'Diversified strategy. Strong across all dimensions. Sustainable but may lack bold bets.';
             } else {
                 posture = 'Tilted Strategy'; postureColor = 'text-cyan-400';
-                const dominant = this.quadrants.reduce((a, b) => $am("dominant",">=",(alloc[a]),(alloc[b])) ? a : b);
                 postureDesc = `Leaning toward ${this.quadrantLabels[dominant]} without full commitment. Clarify strategic intent.`;
             }
 
@@ -13947,12 +14086,13 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
             // Radar chart
             const radarLabels = this.quadrants.map(q => this.quadrantLabels[q]);
             const radarValues = vals;
+            const scale = $am("scale",">",($am("scale","reading",(Math.max(...vals)))),(50)) ? 100 : 50; // percent
 
             this.result = {
                 allocations: alloc, compassData, balanceScore, stdDev: $am("stdDev","/",($am("stdDev","round",($am("stdDev","*",(stdDev),(10))))),(10)),
                 posture, postureColor, postureDesc,
                 tensionPairs, hiddenRisks, radarLabels, radarValues,
-                dominant: this.quadrantLabels[this.quadrants.reduce((a, b) => $am("dominant",">=",(alloc[a]),(alloc[b])) ? a : b)],
+                dominant: this.quadrantLabels[dominant],
                 smallest: this.quadrantLabels[this.quadrants.reduce((a, b) => $am("smallest","<=",(alloc[a]),(alloc[b])) ? a : b)]
             };
 
@@ -13960,7 +14100,7 @@ window.AmrScenarioModels.register("stratcompass", ({window,document,Alpine,setTi
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'strategyRadarChart', radarLabels, radarValues, [25, 25, 25, 25], this.chartInstance,
-                        { title: 'Strategy Compass (vs Balanced 25% each)' }
+                        { max: scale, stepSize: $am("stepSize","/",(scale),(5)), label: 'Your allocation (%)', benchmarkLabel: 'Balanced 25% each' }
                     );
                 }
             });
@@ -14144,14 +14284,14 @@ window.AmrScenarioModels.register("factsaudit", ({window,document,Alpine,setTime
                 if (window.ChartHelpers) {
                     this.chartInstances.aggregate = window.ChartHelpers.renderRadarChart(
                         'factsAggRadarChart', radarLabels, radarValues, [4.5, 4.5, 4.5, 4.5, 4.5],
-                        this.chartInstances.aggregate, { title: 'Aggregate FACTS vs Target (4.5)' }
+                        this.chartInstances.aggregate, { title: 'Aggregate FACTS vs Target (4.5)', benchmarkLabel: 'Target 4.5' }
                     );
                     analyzed.forEach((uc, i) => {
                         const canvasId = 'factsUC' + i + 'RadarChart';
                         const ucValues = this.dimensions.map(d => uc.scores[d]);
                         this.chartInstances['uc' + i] = window.ChartHelpers.renderRadarChart(
                             canvasId, radarLabels, ucValues, radarValues,
-                            this.chartInstances['uc' + i], { title: uc.name }
+                            this.chartInstances['uc' + i], { title: uc.name, benchmarkLabel: 'Average of your use cases' }
                         );
                     });
                 }
@@ -14309,14 +14449,14 @@ window.AmrScenarioModels.register("agenticready", ({window,document,Alpine,setTi
                 bottleneckPillar, riskAreas,
                 nextTier, nextTierGap, prerequisitesNeeded,
                 eligibleTier, allAbove3, allAbove4,
-                minPillar
+                minPillar, chartTarget
             };
 
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'agenticRadarChart', radarLabels, radarValues, radarLabels.map(() => chartTarget), this.chartInstance,
-                        { title: 'Agentic Readiness by Pillar (target ' + $am("title","fixed",(chartTarget),(1)) + ')' }
+                        { benchmarkLabel: 'Target ' + $am("benchmarkLabel","fixed",(chartTarget),(1)) }
                     );
                 }
             });
@@ -14364,7 +14504,7 @@ ${riskDetail}
 ${prereqDetail}
 
 ## YOUR MISSION
-1. **Prerequisite Analysis:** The system enforces that Autonomous requires ALL pillars >= 4, Augmented requires ALL >= 3. Current state: ${r.allAbove4 ? 'all above 4' : r.allAbove3 ? 'all above 3 but not all above 4' : 'some pillars below 3'}. Explain why this prerequisite chain exists and what happens when organizations skip levels.
+1. **Prerequisite Analysis:** The system enforces that Autonomous requires ALL pillars >= 4.5, Augmented requires ALL >= 3. Current state: ${$am("generatePrompt",">=",(r.minPillar),(4.5)) ? 'all at 4.5 or above' : r.allAbove3 ? 'all at 3 or above but not all at 4.5' : 'some pillars below 3'}. Explain why this prerequisite chain exists and what happens when organizations skip levels.
 2. **Bottleneck Resolution:** ${r.bottleneckPillar} at ${r.pillarScores[r.bottleneckPillar]}/5 caps entire readiness. Provide 3 specific investments to raise this pillar by 1 point within 60 days.
 3. **Safe Use Cases:** For the "${r.currentTier}" tier, recommend 3 specific agentic AI use cases that are safe and high-value to deploy NOW in banking.
 4. **Upgrade Roadmap:** Phased 90-day plan to advance from "${r.currentTier}" to "${r.nextTier || 'Autonomous'}". Include pillar-specific milestones.
@@ -14467,11 +14607,13 @@ window.AmrScenarioModels.register("boardtriage", ({window,document,Alpine,setTim
                 verdict: this.verdictFor(rk)
             }));
             const conf = this.confidence;
+            // One serious risk is enough to rule out STRONG, however good the average looks.
+            const active = summary.some(s => s.verdict.label === 'CRITICAL' || s.verdict.label === 'AT RISK');
             let tier;
-            if ($am("conf",">=",(conf),(75)))      tier = { label: 'STRONG',    color: 'text-green-400',  desc: 'No existential risks active. Maintain disciplined oversight cadence.' };
-            else if ($am("conf",">=",(conf),(50))) tier = { label: 'MIXED',     color: 'text-amber-400',  desc: 'One or more risks gaining velocity. Convene a focused board session.' };
-            else if ($am("conf",">=",(conf),(25))) tier = { label: 'EXPOSED',   color: 'text-orange-400', desc: 'Multiple existential risks active. Demand a 90-day mitigation plan.' };
-            else                 tier = { label: 'CRITICAL',  color: 'text-red-400',    desc: 'Exposed on all three fronts. Demand a CEO recovery plan within 30 days.' };
+            if ($am("conf",">=",(conf),(75)) && !active) tier = { label: 'STRONG',    color: 'text-green-400',  desc: 'No existential risks active. Maintain disciplined oversight cadence.' };
+            else if ($am("conf",">=",(conf),(50)))       tier = { label: 'MIXED',     color: 'text-amber-400',  desc: 'One or more risks gaining velocity. Convene a focused board session.' };
+            else if ($am("conf",">=",(conf),(25)))       tier = { label: 'EXPOSED',   color: 'text-orange-400', desc: 'Multiple existential risks active. Demand a 90-day mitigation plan.' };
+            else                       tier = { label: 'CRITICAL',  color: 'text-red-400',    desc: 'Exposed on all three fronts. Demand a CEO recovery plan within 30 days.' };
 
             // Board script — a paragraph the director can paste into a board-pack
             const ranked = [...summary].sort((a, b) => {
@@ -14695,17 +14837,20 @@ window.AmrScenarioModels.register("repairkit", ({window,document,Alpine,setTimeo
                 .sort((a, b) => $am("cures","-",(b.cureScore),(a.cureScore)));
 
             const overall = this.overallSeverity;
+            // The average of five hides a single acute pattern, so the worst ones count on their own.
+            const acute = $am("acute","count",(summary.filter(s => $am("acute",">=",(s.severity),(70))).length));
+            const rising = $am("rising","count",(summary.filter(s => $am("rising",">=",(s.severity),(45))).length));
             let tier;
             if ($am("overall",">=",(overall),(60)))      tier = { label: 'TRANSFORMATION-AT-RISK', color: 'text-red-400',    desc: 'Multiple acute failure patterns. Stop adding scope; run the cures sequentially.' };
-            else if ($am("overall",">=",(overall),(35))) tier = { label: 'COURSE-CORRECT-NOW',     color: 'text-amber-400',  desc: 'Two or more patterns are gaining momentum. Address the top one this quarter.' };
-            else if ($am("overall",">=",(overall),(15))) tier = { label: 'WATCHFUL',                color: 'text-yellow-400', desc: 'Early signals only. Maintain monthly check-ins on these dimensions.' };
+            else if ($am("overall",">=",(overall),(35)) || acute || $am("rising",">",(rising),(1))) tier = { label: 'COURSE-CORRECT-NOW',     color: 'text-amber-400',  desc: 'One or more patterns are gaining momentum. Address the top one this quarter.' };
+            else if ($am("overall",">=",(overall),(15)) || rising) tier = { label: 'WATCHFUL',                color: 'text-yellow-400', desc: 'Early signals only. Maintain monthly check-ins on these dimensions.' };
             else                    tier = { label: 'HEALTHY',                 color: 'text-green-400',  desc: 'No major failure patterns active. Keep the diagnostic running quarterly.' };
 
             this.result = {
                 summary, cures, overall, tier,
                 radarLabels: summary.map(s => s.label),
                 // Invert severity so higher = healthier on the radar
-                radarValues: summary.map(s => $am("radarValues","max",(1),($am("radarValues","round",($am("radarValues","/",($am("radarValues","-",(100),(s.severity))),(20)))))))
+                radarValues: summary.map(s => $am("radarValues","max",(1),($am("radarValues","/",($am("radarValues","-",(100),(s.severity))),(20)))))
             };
 
             this.$nextTick(() => {
@@ -15437,7 +15582,7 @@ window.AmrScenarioModels.register("esgchain", ({window,document,Alpine,setTimeou
 
             // Radar chart values: each KPI as a single axis
             const radarLabels = evaluated.map(k => $am("radarLabels",">",(k.name.length),(18)) ? k.name.slice(0, 16) + '…' : k.name);
-            const radarValues = evaluated.map(k => $am("radarValues","round",($am("radarValues","/",(k.score),(25)))));     // 0..4 scale
+            const radarValues = evaluated.map(k => $am("radarValues","/",(k.score),(25)));     // 0..4 scale, unrounded so PARTIAL stays below the threshold
 
             if (claimOnly) {
                     portfolio = 'EVIDENCE GAPS';
@@ -15546,7 +15691,8 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
 
         runAnalysis() {
             const i = this.inputs;
-            const conf = $am("conf","/",($am("conf","max",(0),($am("conf","min",(150),(parseFloat(i.confidenceFactor) || 100))))),(100));
+            const confidence = parseFloat(i.confidenceFactor); // 0% is a valid answer
+            const conf = $am("conf","/",($am("conf","max",(0),($am("conf","min",(150),(Number.isFinite(confidence) ? confidence : 100))))),(100));
             const years = $am("years","max",(1),($am("years","min",(7),(parseInt(i.years) || 3))));
 
             // PROJECT MODE waste
@@ -15558,28 +15704,29 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
             // VS MODE cost
             const vsAnnualCost = $am("vsAnnualCost","*",(parseInt(i.persistentSquads) || 0),(parseFloat(i.squadCostPerYear) || 0));
             // Yield uplift = % of remaining (post-waste) productive budget reinvested into outcomes
-            const productiveProject = $am("productiveProject","max",(0),($am("productiveProject","-",(parseFloat(i.annualBudget) || 0),(annualWaste))));
+            const budget = parseFloat(i.annualBudget) || 0;
+            const productiveProject = $am("productiveProject","max",(0),($am("productiveProject","-",(budget),(annualWaste))));
             const upliftPerYear = $am("upliftPerYear","*",($am("upliftPerYear","/",($am("upliftPerYear","*",(productiveProject),(parseFloat(i.yieldUpliftPct) || 0))),(100))),(conf));
+
+            // Both plans spend the same annual budget. Only the part that moves to squads
+            // stops paying for project overhead and earns the uplift.
+            const movedShare = $am("movedShare",">",(budget),(0)) ? $am("movedShare","min",(1),($am("movedShare","/",(vsAnnualCost),(budget)))) : 0;
+            const overBudget = $am("overBudget","max",(0),($am("overBudget","-",(vsAnnualCost),(budget))));
 
             // Multi-year projection
             const projection = [];
-            let cumulativeProject = 0, cumulativeVS = 0;
             for (let y = 1; y <= years; y++) {
-                const projectCost = parseFloat(i.annualBudget) || 0;
-                const vsCost = vsAnnualCost;
                 // VS yields compounding outcomes: year-on-year improvement (15% compounding)
                 const compoundedUplift = $am("compoundedUplift","*",(upliftPerYear),($am("compoundedUplift","pow",(1.15),($am("compoundedUplift","-",(y),(1))))));
-                const vsValue = $am("vsValue","+",(productiveProject),(compoundedUplift));
-                (cumulativeProject=$am("cumulativeProject","+",(cumulativeProject),(projectCost)));
-                (cumulativeVS=$am("cumulativeVS","+",(cumulativeVS),(vsCost)));
+                const gain = $am("gain","*",(movedShare),($am("gain","+",($am("gain","-",(budget),(productiveProject))),(compoundedUplift))));
                 projection.push({
                     year: y,
-                    projectCost,
+                    projectCost: budget,
                     projectValue: productiveProject,
                     projectWaste: annualWaste,
-                    vsCost,
-                    vsValue: $am("vsValue","round",(vsValue)),
-                    netDelta: $am("netDelta","round",($am("netDelta","-",($am("netDelta","-",(vsValue),(vsCost))),($am("netDelta","-",(productiveProject),(projectCost))))))
+                    vsCost: vsAnnualCost,
+                    vsValue: $am("vsValue","round",($am("vsValue","+",(productiveProject),(gain)))),
+                    netDelta: $am("netDelta","round",(gain))
                 });
             }
 
@@ -15593,29 +15740,35 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
             let paybackYears = null;
             for (let y = 1; y <= years; y++) {
                 (cumulative=$am("cumulative","+",(cumulative),(projection[$am("cumulative","-",(y),(1))].netDelta)));
-                if ($am("cumulative",">=",(cumulative),(migrationCost)) && $am("paybackYears","===",(paybackYears),(null))) paybackYears = y;
+                if ($am("movedShare",">",(movedShare),(0)) && $am("cumulative",">=",(cumulative),(migrationCost)) && $am("paybackYears","===",(paybackYears),(null))) paybackYears = y;
             }
 
             // Verdict
             let verdict, color, desc;
-            if ($am("totalDelta",">=",(totalDelta),($am("runAnalysis","*",(parseFloat(i.annualBudget) || 0),(0.5))))) {
+            if ($am("paybackYears","!==",(paybackYears),(null)) && $am("totalDelta",">=",(totalDelta),($am("budget","*",(budget),(0.5))))) {
                 verdict = 'CONVERT NOW';
                 color = 'text-green-400';
                 desc = `Persistent value-stream funding generates ~$${totalDelta.toLocaleString()} more value over ${years} years. The waste in the current project model is real and recurring.`;
-            } else if ($am("totalDelta",">=",(totalDelta),(0))) {
+            } else if ($am("paybackYears","!==",(paybackYears),(null))) {
                 verdict = 'CONVERT GRADUALLY';
                 color = 'text-yellow-400';
                 desc = 'Net positive but modest. Convert top-3 value streams first; keep marginal ones on project funding until proven.';
             } else {
                 verdict = 'STAY PROJECT-FUNDED';
                 color = 'text-red-400';
-                desc = 'Value-stream funding does not pay back at current confidence/yield assumptions. Either tighten the assumptions or invest in flow first.';
+                desc = $am("desc",">",(movedShare),(0))
+                    ? 'Value-stream funding does not pay back the cost of the move at current confidence/yield assumptions. Either tighten the assumptions or invest in flow first.'
+                    : $am("desc",">",(budget),(0))
+                        ? 'No budget moves to persistent squads in this plan, so nothing changes. Add a squad and its yearly cost to compare the two.'
+                        : 'There is no annual budget to compare. Enter one above zero.';
             }
+            if ($am("budget",">",(budget),(0)) && $am("overBudget",">",(overBudget),(0))) (desc=$am("desc","+",(desc),(` The squads cost $${$am("desc","round",(overBudget)).toLocaleString()} a year more than the annual budget. Only the budgeted part is counted.`)));
 
             this.result = {
                 annualWaste: $am("annualWaste","round",(annualWaste)),
                 upliftPerYear: $am("upliftPerYear","round",(upliftPerYear)),
                 vsAnnualCost,
+                movedPct: $am("movedPct","round",($am("movedPct","*",(movedShare),(100)))),
                 projection,
                 totalDelta,
                 paybackYears,
@@ -15655,7 +15808,8 @@ window.AmrScenarioModels.register("vsfunding", ({window,document,Alpine,setTimeo
 Annual tech budget: $${(parseFloat(i.annualBudget) || 0).toLocaleString()}
 Project-mode waste/yr: $${r.annualWaste.toLocaleString()} (start-up + shutdown + rework)
 Persistent squads (target): ${i.persistentSquads} × $${(parseFloat(i.squadCostPerYear) || 0).toLocaleString()}/yr = $${r.vsAnnualCost.toLocaleString()}
-Yield uplift (confidence-adjusted): $${r.upliftPerYear.toLocaleString()}/yr
+Share of the annual budget that moves to squads: ${r.movedPct}% (the rest stays project-funded, so both plans spend the same)
+Yield uplift if the whole budget moved (confidence-adjusted): $${r.upliftPerYear.toLocaleString()}/yr
 
 ### Multi-year projection
 ${proj}
@@ -16109,7 +16263,7 @@ window.AmrScenarioModels.register("bubblekit", ({window,document,Alpine,setTimeo
 
             // Verdict
             let bubble, color, desc;
-            if ($am("overall",">=",(overall),(80))) {
+            if ($am("overall",">=",(overall),(80)) && !groupScores.some(g => g.weak)) {
                 bubble = 'BUBBLE INTACT';
                 color = 'text-green-400';
                 desc = 'Strong protection on every axis. Pilot is genuinely shielded from corporate antibodies.';
@@ -16366,7 +16520,11 @@ window.AmrScenarioModels.register("scaleroadmap", ({window,document,Alpine,setTi
             } else if (stages.some(s => s.stage === 'Colony')) {
                 verdict = 'COLONY HORIZON';
                 color = 'text-amber-400';
-                desc = `${horizon} months allows pilot + colony only. Increase horizon or reduce risk appetite to reach Tribe.`;
+                desc = `${horizon} months allows ${$am("desc","===",(startSeq),(1)) ? 'pilot + colony' : 'colony'} only. Increase horizon${appetite === 'Aggressive' ? '' : ' or raise risk appetite'} to reach Tribe.`;
+            } else if ($am("startSeq","===",(startSeq),(4))) {
+                verdict = 'ENTERPRISE ROLLOUT CUT SHORT';
+                color = 'text-yellow-400';
+                desc = `The Enterprise rollout takes ${stages[0].durationMonths} months at this risk appetite. ${horizon} months covers only part of it.`;
             } else {
                 verdict = 'PILOT-ONLY HORIZON';
                 color = 'text-red-400';
@@ -16516,7 +16674,9 @@ window.AmrScenarioModels.register("threephaseroadmap", ({window,document,Alpine,
             });
 
             // Coherence score: balance of investment, confidence drop-off, bet count
-            const investBalance = $am("investBalance","-",(100),($am("investBalance","abs",($am("investBalance","-",(totalPct),(100))))));
+            // Investment balance: 100 at the 70/20/10 split, minus every point in the wrong phase, left over or overspent.
+            const misplaced = this.phases.reduce((s, p, i) => $am("misplaced","+",(s),($am("misplaced","abs",($am("misplaced","-",(Number(p.investmentPct)),([70, 20, 10][i])))))), 0);
+            const investBalance = $am("investBalance","max",(0),($am("investBalance","-",(100),($am("investBalance","/",($am("investBalance","+",(misplaced),($am("investBalance","abs",($am("investBalance","-",(totalPct),(100))))))),(2))))));
             const safeLen = $am("safeLen","max",(1),(phaseStats.length));
             const confSum = phaseStats.map(p => parseFloat(p.avgConf) || 0).reduce((s, c) => $am("confSum","+",(s),(c)), 0);
             const confLevel = $am("confLevel","*",($am("confLevel","/",($am("confLevel","/",(confSum),(safeLen))),(5))),(100));
@@ -17725,15 +17885,15 @@ window.AmrScenarioModels.register("fintechplan", ({window,document,Alpine,setTim
 
             // --- COMPETITIVE ADVANTAGE WINDOW ---
             // Months before threat captures >30% market at current growth trajectory
-            // Uses logistic growth: penetration(t) = ceiling / (1 + exp(-rate*(t - midpoint)))
+            // Uses logistic growth: penetration(t) = 1 / (1 + odds * exp(-rate*t)), capped at 60 months
             const current_pen = mst;
             const growth_rate = $am("growth_rate","+",(0.05),($am("growth_rate","/",(u),(100))));
-            let advantage_window = 0;
-            for (let m = 1; m <= 60; m++) {
-                const pen_at_m = $am("pen_at_m","+",(current_pen),($am("pen_at_m","*",($am("pen_at_m","-",(0.30),(current_pen))),($am("pen_at_m","-",(1),($am("pen_at_m","exp",($am("pen_at_m","*",(-growth_rate),(m))))))))));
+            const odds = $am("odds","/",($am("odds","-",(1),(current_pen))),(current_pen));
+            let advantage_window = 60;
+            for (let m = 0; m <= 60; m++) {
+                const pen_at_m = $am("pen_at_m","/",(1),($am("pen_at_m","+",(1),($am("pen_at_m","*",(odds),($am("pen_at_m","exp",($am("pen_at_m","*",(-growth_rate),(m))))))))));
                 if ($am("pen_at_m",">=",(pen_at_m),(0.30))) { advantage_window = m; break; }
             }
-            if ($am("advantage_window","===",(advantage_window),(0))) advantage_window = 60;
 
             // --- DECISION MATRIX (enhanced) ---
             let recommendation, rationale, timeline, costs;
@@ -17830,7 +17990,7 @@ ASSESSMENT SCORES (1-10):
 - Internal Capability: ${r.scores.internalCapability}
 
 COMPUTED METRICS:
-- Response Urgency Score: ${r.response_urgency}/10 (formula: threat * (1 - capability/10) * strategic_importance/10)
+- Response Urgency Score: ${r.response_urgency}/10 (formula: 2 * urgency * (1 - capability/10) * strategic_importance/10, capped at 10)
 - Competitive Advantage Window: ${r.advantage_window} months before >30% market capture
 - Revenue at Risk: $${r.revenue_at_risk}M
 - Time-to-Market: Build=${r.time_to_market.build}mo, Buy=${r.time_to_market.buy}mo, Partner=${r.time_to_market.partner}mo
@@ -17842,7 +18002,7 @@ RECOMMENDATION: ${r.recommendation}
 Please generate a detailed business case:
 1. Executive summary of the competitive threat and urgency drivers
 2. Detailed rationale for ${r.recommendation} with cost/timeline justification
-3. Implementation roadmap with milestones within the ${r.advantage_window}-month window
+3. Implementation roadmap with milestones ${r.advantage_window ? 'within the ' + r.advantage_window + '-month window' : 'that start now, because the window has closed'}
 4. Resource requirements and budget estimate ($${r.costs.low}M-$${r.costs.high}M range)
 5. Risk factors and mitigation strategies
 6. Success metrics and KPIs
@@ -17866,6 +18026,11 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
         moneyScale: 1,
         displayAmount(dollars) {
             return dollars === '' ? '' : Number($am("displayAmount","fixed",($am("displayAmount","/",(dollars),(this.moneyScale))),(12)));
+        },
+        // Writes only a different amount, so "12." and the caret survive typing.
+        showAmount(field, dollars) {
+            const amount = this.displayAmount(dollars);
+            if ($am("showAmount","!==",(field.value === ''),(amount === '')) || $am("showAmount","!==",(Number(field.value)),(Number(amount)))) field.value = amount;
         },
         readAmount(entry) {
             return entry === '' ? '' : Number($am("readAmount","fixed",($am("readAmount","*",(Number(entry)),(this.moneyScale))),(6)));
@@ -17922,7 +18087,8 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
                 let monthlyRev = $am("monthlyRev","/",(totalCurrentRevenue),(12));
                 const monthlyInfra = $am("monthlyInfra","/",(infraCosts),(12));
                 const monthlyPipeRev = $am("monthlyPipeRev","/",(pipe_revenue),(12));
-                const monthlyErosion = $am("monthlyErosion","/",(erosionRate),(12));
+                // Twelve of these make exactly one year of erosion, as in the yearly table below
+                const monthlyErosion = $am("monthlyErosion","-",(1),($am("monthlyErosion","pow",($am("monthlyErosion","-",(1),(erosionRate))),($am("monthlyErosion","/",(1),(12))))));
                 for (let m = 1; m <= 120; m++) {
                     // Revenue erodes exponentially toward pipe floor
                     monthlyRev = $am("monthlyRev","+",(monthlyPipeRev),($am("monthlyRev","*",($am("monthlyRev","-",(monthlyRev),(monthlyPipeRev))),($am("monthlyRev","-",(1),(monthlyErosion))))));
@@ -17940,7 +18106,7 @@ window.AmrScenarioModels.register("dumbpipecost", ({window,document,Alpine,setTi
                 if ($am("runMath",">",(y),(0))) {
                     runningRev = $am("runningRev","+",(annualPipeRev),($am("runningRev","*",($am("runningRev","-",(runningRev),(annualPipeRev))),($am("runningRev","-",(1),(erosionRate))))));
                 }
-                const yearCosts = $am("yearCosts","*",(infraCosts),($am("yearCosts","pow",(0.97),(y)))); // slight infra reduction
+                const yearCosts = infraCosts; // flat, as in the months countdown above
                 const yearMargin = $am("yearMargin","-",(runningRev),(yearCosts));
                 projection.push({
                     year: y,
@@ -18327,13 +18493,15 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
 
         addNode() {
             if (!this.inputs.newNode.name) return;
+            const quality = Number(this.inputs.newNode.qualityScore);
+            if (!Number.isInteger(quality) || $am("addNode","<",(quality),(1)) || $am("addNode",">",(quality),(5))) return _toast('Rate quality with a whole number from 1 to 5.', 'warning');
             this.inputs.nodes.push({
                 id: this.nextNodeId++,
                 name: this.inputs.newNode.name,
                 type: this.inputs.newNode.type,
                 owner: this.inputs.newNode.owner,
                 refreshFreq: this.inputs.newNode.refreshFreq,
-                qualityScore: Number(this.inputs.newNode.qualityScore)
+                qualityScore: quality
             });
             this.inputs.newNode = { name: '', type: 'Source', owner: '', refreshFreq: 'Daily', qualityScore: 3 };
         },
@@ -18367,23 +18535,17 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
             defer(() => this.runMath(), 600);
         },
 
-        // --- BFS longest path from any root ---
-        _longestPath(adjacency, roots, nodeIds) {
-            let maxLen = 0;
-            roots.forEach(rootId => {
-                const visited = new Set();
-                const queue = [{ id: rootId, depth: 0 }];
-                while ($am("_longestPath",">",(queue.length),(0))) {
-                    const { id, depth } = queue.shift();
-                    if (visited.has(id)) continue;
-                    visited.add(id);
-                    maxLen = $am("maxLen","max",(maxLen),(depth));
-                    (adjacency[id] || []).forEach(next => {
-                        if (!visited.has(next)) queue.push({ id: next, depth: $am("depth","+",(depth),(1)) });
-                    });
+        // --- Longest path from any root ---
+        _longestPath(adjacency, roots) {
+            const below = {}; // Longest chain below each node. -1 while its own chain is still open, so a loop stops there.
+            const walk = id => {
+                if ($am("walk","===",(below[id]),(undefined))) {
+                    below[id] = -1;
+                    below[id] = $am("walk","reading",(Math.max(0, ...(adjacency[id] || []).map(next => $am("walk","+",(walk(next)),(1))))));
                 }
-            });
-            return maxLen;
+                return below[id];
+            };
+            return $am("_longestPath","reading",(Math.max(0, ...roots.map(walk))));
         },
 
         // --- Count downstream nodes from a given node ---
@@ -18442,7 +18604,7 @@ window.AmrScenarioModels.register("lineage", ({window,document,Alpine,setTimeout
                 ? $am("lineage_completeness","round",($am("lineage_completeness","*",($am("lineage_completeness","/",(nodesWithAllFields.length),(nodes.length))),(100)))) : 0;
 
             // --- DEPENDENCY CHAIN LENGTH (longest path) ---
-            const dependency_chain_length = this._longestPath(adjacency, rootSources.map(r => r.id), nodes.map(n => n.id));
+            const dependency_chain_length = this._longestPath(adjacency, rootSources.map(r => r.id));
 
             // --- ORPHAN NODES ---
             const orphanNodes = nodes.filter(n => $am("orphanNodes","===",(inDegree[n.id]),(0)) && $am("orphanNodes","===",(outDegree[n.id]),(0)));
@@ -18681,7 +18843,7 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
                 maturity, readiness, consumerValue, consumers, criticality,
                 consumerList, qualityCheckList, schemaFieldCount: $am("schemaFieldCount","count",(schemaLines.length)),
                 contractText, gaps,
-                readinessLabel: $am("readinessLabel",">=",(readiness),(80)) ? 'READY TO PUBLISH' : $am("readinessLabel",">=",(readiness),(50)) ? 'DRAFT' : 'INCOMPLETE'
+                readinessLabel: $am("readinessLabel",">=",(readiness),(80)) && $am("readinessLabel","===",(contractCompleteness),(100)) ? 'READY TO PUBLISH' : $am("readinessLabel",">=",(readiness),(50)) ? 'DRAFT' : 'INCOMPLETE'
             };
 
             if (window.StorageHelpers) window.StorageHelpers.save('dataProductCanvas', this.result);
@@ -18690,7 +18852,7 @@ window.AmrScenarioModels.register("dpcanvas", ({window,document,Alpine,setTimeou
         _buildContract(inp, tier, consumers, schema, checks) {
             let c = '=== DATA PRODUCT CONTRACT ===\n';
             (c=$am("_buildContract","+",(c),(`Product: ${inp.productName || '[TBD]'} | Owner: ${inp.domainOwner || '[TBD]'}\n`)));
-            (c=$am("_buildContract","+",(c),(`SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toISOString().split('T')[0]}\n\n`)));
+            (c=$am("_buildContract","+",(c),(`SLO Tier: ${tier} | Access: ${inp.accessMethod} | Date: ${new Date().toLocaleDateString('en-CA')}\n\n`)));
             (c=$am("_buildContract","+",(c),(`--- SLOs ---\nAvailability: ${inp.sloAvailability}% | Completeness: ${inp.sloCompleteness}% | Accuracy: ${inp.sloAccuracy}%\n\n`)));
             (c=$am("_buildContract","+",(c),(`--- Consumers (${inp.consumerCount}) • ${consumers.length} named ---\n${consumers.map((v, i) => `${$am("_buildContract","+",(i),(1))}. ${v}`).join('\n') || '(None)'}\n\n`)));
             (c=$am("_buildContract","+",(c),(`--- Schema (${schema.length} fields) ---\n${schema.map(s => `  ${s}`).join('\n') || '(Not defined)'}\n\n`)));
@@ -18785,8 +18947,12 @@ window.AmrScenarioModels.register("excelfactory", ({window,document,Alpine,setTi
             const totalExcelTax = $am("totalExcelTax","+",($am("totalExcelTax","+",($am("totalExcelTax","+",(annualMaintenance),(annualErrorCost))),(annualAuditCost))),(opportunityCost));
 
             // --- Break-even months = automation_cost / monthly_savings ---
-            const monthlySavings = $am("monthlySavings","/",(totalExcelTax),(12));
-            const breakEvenMonths = $am("breakEvenMonths",">",(monthlySavings),(0)) ? $am("breakEvenMonths","ceil",($am("breakEvenMonths","/",(automationCost),(monthlySavings)))) : null;
+            // Months 1 to 12 save 80% of the tax, and later years save more, as in the projection below.
+            const [y1, y2, y3] = [0.8, $am("runMath","-",(1.1),(0.15)), $am("runMath","-",(1.21),(0.12))].map(share => $am("runMath","/",($am("totalExcelTax","*",(totalExcelTax),(share))),(12)));
+            const monthlySavings = y1;
+            const breakEvenMonths = !($am("breakEvenMonths",">",(y1),(0))) ? null : $am("breakEvenMonths","ceil",($am("breakEvenMonths","<=",(automationCost),($am("breakEvenMonths","*",(12),(y1)))) ? $am("breakEvenMonths","/",(automationCost),(y1)) :
+                $am("breakEvenMonths","<=",(automationCost),($am("breakEvenMonths","*",(12),($am("breakEvenMonths","+",(y1),(y2)))))) ? $am("breakEvenMonths","+",(12),($am("breakEvenMonths","/",($am("breakEvenMonths","-",(automationCost),($am("breakEvenMonths","*",(12),(y1))))),(y2)))) :
+                $am("breakEvenMonths","+",(24),($am("breakEvenMonths","/",($am("breakEvenMonths","-",(automationCost),($am("breakEvenMonths","*",(12),($am("breakEvenMonths","+",(y1),(y2))))))),(y3))))));
 
             // --- NPV 3-year: Excel vs Automated at discount rate ---
             const npvExcel = this._npv(discountRate, [totalExcelTax, $am("npvExcel","*",(totalExcelTax),(1.1)), $am("npvExcel","*",(totalExcelTax),(1.21))]);
@@ -19149,7 +19315,7 @@ window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTime
             recognitionMethod: 'public_praise',
             teamName: '',
             approverName: '',
-            effectiveDate: new Date().toISOString().split('T')[0],
+            effectiveDate: new Date().toLocaleDateString('en-CA'), // local day as YYYY-MM-DD
             teamSize: 10
         },
         escalationTriggers: [
@@ -19198,7 +19364,8 @@ window.AmrScenarioModels.register("greenlight", ({window,document,Alpine,setTime
 
             // Protocol maturity: 5 sections scored 0-20 each
             const triggerScore = this.inputs.escalationTrigger ? 20 : 0;
-            const slaScore = $am("slaScore",">",(slaHours),(0)) ? $am("slaScore","min",(20),($am("slaScore","round",($am("slaScore","/",($am("slaScore","*",(20),($am("slaScore","min",(slaHours),(8))))),(8)))))) : 0;
+            // Full points up to the "Standard" 4 hours below. A slower promise earns less.
+            const slaScore = $am("slaScore",">",(slaHours),(0)) ? $am("slaScore","round",($am("slaScore","*",(20),($am("slaScore","min",(1),($am("slaScore","/",(4),(slaHours)))))))) : 0;
             const guaranteeScore = $am("guaranteeScore","min",(20),($am("guaranteeScore","round",($am("guaranteeScore","*",($am("guaranteeScore","/",(this.inputs.noBlameGuarantee.trim().length),(200))),(20))))));
             const feedbackScore = this.inputs.feedbackLoop ? 20 : 0;
             const recognitionScore = this.inputs.recognitionMethod ? 20 : 0;
@@ -19371,7 +19538,7 @@ TONE: Authoritative but empathetic. Think McKinsey culture report meets team coa
                 escalationTrigger: 'production_incident', responseSLA: 4,
                 noBlameGuarantee: 'We commit to treating every escalation as a learning opportunity. No individual will face disciplinary action for raising concerns, reporting failures, or making good-faith decisions that led to unintended outcomes. This guarantee is backed by leadership and applies without exception.',
                 feedbackLoop: 'weekly_retro', recognitionMethod: 'public_praise',
-                teamName: '', approverName: '', effectiveDate: new Date().toISOString().split('T')[0], teamSize: 10
+                teamName: '', approverName: '', effectiveDate: new Date().toLocaleDateString('en-CA'), teamSize: 10
             };
             this.result = null;
             if (this.chartInstance) { this.chartInstance.destroy(); this.chartInstance = null; }
@@ -19673,18 +19840,20 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
 
             // Classification
             let classification, classColor, classDescription;
-            if ($am("absR",">",(absR),(0.6))) {
+            if ($am("runMath",">",(r),(0.6))) {
                 classification = 'Value-Driven';
                 classColor = 'text-green-400';
                 classDescription = 'Strong alignment between velocity and business value. Your team delivers speed AND outcomes.';
-            } else if ($am("absR",">=",(absR),(0.2))) {
+            } else if ($am("runMath",">=",(r),(0.2))) {
                 classification = 'Mixed';
                 classColor = 'text-yellow-400';
                 classDescription = 'Partial relationship between velocity and value. Some sprints deliver value, others deliver volume.';
             } else {
                 classification = 'Velocity Theater';
                 classColor = 'text-red-500';
-                classDescription = 'Velocity is decoupled from business value. Points are inflated or work is not outcome-oriented.';
+                classDescription = $am("classDescription","<=",(r),(-0.2))
+                    ? 'Sprints with more points brought less business value. Extra speed is not turning into outcomes.'
+                    : 'Velocity is decoupled from business value. Points are inflated or work is not outcome-oriented.';
             }
 
             // Trend analysis: first 3 vs last 3
@@ -19695,8 +19864,10 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
             const first3Val = $am("first3Val","/",(compositeScores.slice(0, firstHalf).reduce((a, b) => $am("first3Val","+",(a),(b)), 0)),(firstHalf));
             const last3Val = $am("last3Val","/",(compositeScores.slice($am("last3Val","-",(n),(lastHalf))).reduce((a, b) => $am("last3Val","+",(a),(b)), 0)),(lastHalf));
 
-            const velChange = $am("velChange",">",(first3Vel),(0)) ? $am("velChange","round",($am("velChange","*",($am("velChange","/",($am("velChange","-",(last3Vel),(first3Vel))),(first3Vel))),(100)))) : 0;
-            const valChange = $am("valChange",">",(first3Val),(0)) ? $am("valChange","round",($am("valChange","*",($am("valChange","/",($am("valChange","-",(last3Val),(first3Val))),(first3Val))),(100)))) : 0;
+            // The weakest sprint has a value of exactly 0, so any rise from 0 counts as +100%.
+            const change = (first, last) => $am("change",">",(first),(0)) ? $am("change","round",($am("change","*",($am("change","/",($am("change","-",(last),(first))),(first))),(100)))) : $am("change",">",(last),(0)) ? 100 : 0;
+            const velChange = change(first3Vel, last3Vel);
+            const valChange = change(first3Val, last3Val);
 
             const velTrend = $am("velTrend",">",(velChange),(5)) ? 'Increasing' : $am("velTrend","<",(velChange),(-5)) ? 'Decreasing' : 'Stable';
             const valTrend = $am("valTrend",">",(valChange),(5)) ? 'Increasing' : $am("valTrend","<",(valChange),(-5)) ? 'Decreasing' : 'Stable';
@@ -19766,10 +19937,10 @@ window.AmrScenarioModels.register("velvalue", ({window,document,Alpine,setTimeou
                 labels,
                 [
                     { label: 'Velocity (pts)', data: velData, color: '#3b82f6' },
-                    { label: 'Value Composite', data: valData, color: '#10b981', dashed: false }
+                    { label: 'Value Composite', data: valData, color: '#10b981', dashed: false, yAxisID: 'y1' }
                 ],
                 Alpine.raw(this.chartInstance),
-                { fill: true }
+                { fill: true, y1: { title: { text: 'Value Composite' } } }
             );
         },
 
@@ -19962,6 +20133,8 @@ window.AmrScenarioModels.register("aivelocity", ({window,document,Alpine,setTime
             const phaseData = r.phaseResults.map(p =>
                 `${p.name}: ${p.currentHours}h -> ${p.aiAssistedHours}h (${p.multiplier}x multiplier, ${p.reductionPct}% reduction, ${p.annualHoursSaved}h/yr saved, $${p.annualDollarSaved.toLocaleString()}/yr)`
             ).join('\n');
+            const slowest = r.phaseResults.filter(p => $am("slowest",">",(p.aiAssistedHours),(0)))
+                .reduce((low, p) => !low || $am("slowest","<",(p.multiplier),(low.multiplier)) ? p : low, null) || r.lowestPhase;
 
             return `AI Velocity Multiplier Analysis:
 
@@ -19989,7 +20162,7 @@ Impact Extremes:
 - Lowest Impact: ${r.lowestPhase.name} (${r.lowestPhase.annualHoursSaved}h/yr, ${r.lowestPhase.multiplier}x)
 
 Based on this analysis, provide:
-1. Prioritized AI tool adoption roadmap targeting ${r.lowestPhase.name} (lowest multiplier: ${r.lowestPhase.multiplier}x)
+1. Prioritized AI tool adoption roadmap targeting ${slowest.name} (lowest multiplier: ${slowest.multiplier}x)
 2. Specific AI tool recommendations per phase (Copilot, AI test generators, etc.)
 3. Risk assessment: where AI speed gains might reduce quality
 4. 90-day plan to move from ${r.maturityTier} to ${r.nextTierTarget ? r.nextTierTarget.tier : 'sustained AI-Native excellence'}
@@ -20066,22 +20239,25 @@ window.AmrScenarioModels.register("dataslo", ({window,document,Alpine,setTimeout
                     if (isLowerBetter) {
                         compliant = $am("compliant","<=",(a),(t));
                         errorBudget = t;
-                        consumed = $am("consumed","max",(0),($am("consumed","-",(a),(t))));
+                        // An age does not use itself up. A missed target has spent the whole budget.
+                        consumed = compliant ? 0 : $am("consumed","max",(t),($am("consumed","-",(a),(t))));
                         budgetRemainingPct = $am("budgetRemainingPct",">",(errorBudget),(0)) ? $am("budgetRemainingPct","max",(0),($am("budgetRemainingPct","*",($am("budgetRemainingPct","/",($am("budgetRemainingPct","-",(errorBudget),(consumed))),(errorBudget))),(100)))) : (compliant ? 100 : 0);
                     } else {
                         compliant = $am("compliant",">=",(a),(t));
                         errorBudget = $am("errorBudget","-",(100),(t));
-                        consumed = $am("consumed","max",(0),($am("consumed","-",(t),(a))));
+                        consumed = $am("consumed","-",(100),(a)); // every failure counts, not only those past the target
                         budgetRemainingPct = $am("budgetRemainingPct",">",(errorBudget),(0)) ? $am("budgetRemainingPct","max",(0),($am("budgetRemainingPct","*",($am("budgetRemainingPct","/",($am("budgetRemainingPct","-",(errorBudget),(consumed))),(errorBudget))),(100)))) : (compliant ? 100 : 0);
                     }
 
                     // Burn rate: consumed budget per day elapsed
-                    burnRate = $am("burnRate",">",(elapsed),(0)) ? $am("burnRate","/",($am("burnRate","round",($am("burnRate","*",($am("burnRate","/",(consumed),(elapsed))),(10000))))),(10000)) : null;
+                    const dailyBurn = $am("dailyBurn",">",(elapsed),(0)) ? $am("dailyBurn","/",(consumed),(elapsed)) : null;
+                    burnRate = dailyBurn == null ? null : $am("burnRate","/",($am("burnRate","round",($am("burnRate","*",(dailyBurn),(10000))))),(10000));
                     const budgetRemaining = $am("budgetRemaining","-",(errorBudget),(consumed));
                     const exhausted = $am("exhausted",">",(consumed),(0)) && $am("exhausted","<=",(budgetRemaining),(0));
-                    timeToBreachDays = exhausted ? 0 : $am("timeToBreachDays",">",(burnRate),(0)) ? $am("timeToBreachDays","/",($am("timeToBreachDays","round",($am("timeToBreachDays","*",($am("timeToBreachDays","/",(budgetRemaining),(burnRate))),(10))))),(10)) : null;
+                    // The actual is a rate. Inside the budget, a steady rate never uses it up.
+                    timeToBreachDays = exhausted ? 0 : null;
                     const projection = exhausted ? 'Budget exhausted' : $am("projection","===",(elapsed),(0)) ? 'No burn rate yet' :
-                        timeToBreachDays == null ? 'No current burn' : 'Budget exhausted in ' + timeToBreachDays + ' days';
+                        $am("projection",">",(consumed),(0)) ? 'Within budget at this rate' : 'No current burn';
 
                     return {
                         target: t, actual: a, compliant,
@@ -20439,12 +20615,21 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
         },
         removeDependency(idx) { this.dependencies.splice(idx, 1); },
 
+        // Links hold domain names, so they follow a rename. A name in use twice would merge two domains' links.
+        renameDomain(old, now) {
+            if ($am("renameDomain","===",(old),(now)) || this.domains.some(d => $am("renameDomain","===",(d.name),(old))) || $am("renameDomain",">",($am("renameDomain","count",(this.domains.filter(d => $am("renameDomain","===",(d.name),(now))).length))),(1))) return;
+            this.dependencies.forEach(dep => {
+                if ($am("renameDomain","===",(dep.from),(old))) dep.from = now;
+                if ($am("renameDomain","===",(dep.to),(old))) dep.to = now;
+            });
+        },
+
         autoDetectDependencies() {
             this.dependencies = [];
             this.domains.forEach(domain => {
-                const consumers = (domain.consumers || '').split(',').map(c => c.trim().toLowerCase());
+                const consumers = (domain.consumers || '').split(',').map(c => c.trim().toLowerCase()).filter(Boolean);
                 this.domains.forEach(other => {
-                    if ($am("autoDetectDependencies","===",(domain.id),(other.id))) return;
+                    if ($am("autoDetectDependencies","===",(domain.id),(other.id)) || !other.name.trim()) return;
                     if (consumers.some(c => other.name.toLowerCase().includes(c) || c.includes(other.name.toLowerCase()))) {
                         this.addDependency(other.name, domain.name);
                     }
@@ -20541,17 +20726,13 @@ window.AmrScenarioModels.register("datamesh", ({window,document,Alpine,setTimeou
             if ($am("runMath",">",(highCoupling.length),($am("runMath","/",(n),(2)))) || $am("runMath",">",(circularDeps.length),(2))) { meshHealth = 'MONOLITH IN DISGUISE'; meshColor = 'text-red-500'; }
             else if ($am("runMath",">",(highCoupling.length),(0)) || $am("runMath",">",(understaffed.length),(0)) || $am("runMath",">",(circularDeps.length),(0))) { meshHealth = 'NEEDS ATTENTION'; meshColor = 'text-yellow-400'; }
 
-            // Radar chart: coupling per domain
+            // Radar chart: coupling and autonomy per domain
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
-                    const labels = domainMetrics.map(d => d.name);
-                    const datasets = [
-                        { label: 'Coupling %', data: domainMetrics.map(d => d.couplingScore) },
-                        { label: 'Autonomy %', data: domainMetrics.map(d => d.autonomy) }
-                    ];
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
-                        'dataMeshChart', labels, datasets, this.chartInstance,
-                        { title: 'Domain Coupling vs Autonomy' }
+                        'dataMeshChart', domainMetrics.map(d => d.name),
+                        domainMetrics.map(d => d.couplingScore), domainMetrics.map(d => d.autonomy),
+                        this.chartInstance, { max: 100, label: 'Coupling %', benchmarkLabel: 'Autonomy %' }
                     );
                 }
             });
@@ -20719,7 +20900,6 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
             const targetWait = $am("targetWait","-",($am("targetWait","*",(leadTime),($am("targetWait","-",(1),($am("targetWait","/",(target),(100))))))),(0)); // work stays the same
             const targetLeadTime = $am("targetLeadTime","/",(totalWorkTime),($am("targetLeadTime","/",(target),(100))));
             const hoursSaved = $am("hoursSaved","max",(0),($am("hoursSaved","-",(leadTime),(targetLeadTime))));
-            const dollarSavedPerCycle = $am("dollarSavedPerCycle","round",($am("dollarSavedPerCycle","*",(hoursSaved),(handoffCost))));
 
             const leadTimeDays = $am("leadTimeDays","/",($am("leadTimeDays","round",($am("leadTimeDays","*",($am("leadTimeDays","/",(leadTime),(24))),(10))))),(10));
             const workTimeDays = $am("workTimeDays","/",($am("workTimeDays","round",($am("workTimeDays","*",($am("workTimeDays","/",(totalWorkTime),(24))),(10))))),(10));
@@ -20735,11 +20915,18 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
                 bottleneck, leanClass, leanColor, leanDesc,
                 improvements: improvements.slice(0, 7),
                 targetEfficiency: target, hoursSaved: $am("hoursSaved","round",(hoursSaved)),
-                dollarSavedPerCycle, totalSteps: $am("totalSteps","count",(stepResults.length))
+                totalSteps: $am("totalSteps","count",(stepResults.length))
             };
+            this.result.dollarSavedPerCycle = this.savedPerCycle(this.result);
 
             this.renderChart();
             this.saveState();
+        },
+
+        // The only price here is per handoff, so the saving is the share of the
+        // handoff bill that goes away with the waiting. It cannot exceed that bill.
+        savedPerCycle(r) {
+            return r.totalWaitTime > 0 ? Math.round(r.totalHandoffCost * r.hoursSaved / r.totalWaitTime) : 0;
         },
 
         renderChart() {
@@ -20773,7 +20960,11 @@ window.AmrScenarioModels.register("vsm", ({window,document,Alpine,setTimeout,cle
                 this.avgHandoffCost = saved.avgHandoffCost ?? 150;
                 this.targetEfficiency = saved.targetEfficiency || 40;
                 this.result = saved.result;
-                if (this.result) this.renderChart();
+                if (this.result) {
+                    // Older saves hold hours times the price of a handoff
+                    this.result.dollarSavedPerCycle = this.savedPerCycle(this.result);
+                    this.renderChart();
+                }
                 _toast('Previous value stream map restored.', 'success');
             }
         },
@@ -21675,14 +21866,14 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
         runMath() {
             const i = this.inputs;
             const teamSize = parseInt(i.teamSize, 10) || 5;
-            const hoursPerWeek = parseInt(i.hoursPerWeek, 10) || 40;
+            const hoursPerWeek = parseFloat(i.hoursPerWeek) || 40;
             const complexityOpt = this.complexityOptions.find(c => $am("complexityOpt","===",(c.value),(i.complexityLevel))) || this.complexityOptions[1];
 
             // --- Phase Capacity ---
             const capacityPerPhase = {
-                foundation: $am("foundation","*",($am("foundation","*",(teamSize),(hoursPerWeek))),(4)),
-                build: $am("build","*",($am("build","*",(teamSize),(hoursPerWeek))),(4)),
-                scale: $am("scale","*",($am("scale","*",(teamSize),(hoursPerWeek))),(4))
+                foundation: $am("foundation","round",($am("foundation","*",($am("foundation","*",(teamSize),(hoursPerWeek))),(4)))),
+                build: $am("build","round",($am("build","*",($am("build","*",(teamSize),(hoursPerWeek))),(4)))),
+                scale: $am("scale","round",($am("scale","*",($am("scale","*",(teamSize),(hoursPerWeek))),(4))))
             };
             const totalCapacity = $am("totalCapacity","+",($am("totalCapacity","+",(capacityPerPhase.foundation),(capacityPerPhase.build))),(capacityPerPhase.scale));
 
@@ -21701,6 +21892,9 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
 
             // --- Auto-generated deliverables per phase based on goal keywords ---
             const goalLower = (i.goal || '').toLowerCase();
+            // Short keywords must be whole words: "retail" is not AI, "approval" is not an app,
+            // and an operating model is not an AI model.
+            const aiWords = goalLower.replace(/\b(operating|business|funding) models?\b/g, '');
             const goalDeliverables = {
                 foundation: [],
                 build: [],
@@ -21711,17 +21905,17 @@ window.AmrScenarioModels.register("roadmap12", ({window,document,Alpine,setTimeo
                 goalDeliverables.build.push('Data migration scripts with rollback capability');
                 goalDeliverables.scale.push('Parallel run validation for 2 weeks');
             }
-            if (goalLower.includes('api') || goalLower.includes('platform')) {
+            if (/\b(apis?|platforms?)\b/.test(goalLower)) {
                 goalDeliverables.foundation.push('API contract design & versioning strategy');
                 goalDeliverables.build.push('API gateway configuration & rate limiting');
                 goalDeliverables.scale.push('Developer portal & API documentation published');
             }
-            if (goalLower.includes('mobile') || goalLower.includes('app')) {
+            if (/\b(mobile|apps?)\b/.test(goalLower)) {
                 goalDeliverables.foundation.push('UX wireframes & user journey mapping');
                 goalDeliverables.build.push('App store submission preparation');
                 goalDeliverables.scale.push('App store launch & user feedback loop');
             }
-            if (goalLower.includes('ai') || goalLower.includes('ml') || goalLower.includes('model')) {
+            if (/\b(ai|genai|ml|models?)\b/.test(aiWords)) {
                 goalDeliverables.foundation.push('Model requirements & training data audit');
                 goalDeliverables.build.push('Model training, validation & bias testing');
                 goalDeliverables.scale.push('Model monitoring & drift detection pipeline');
@@ -21936,10 +22130,10 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
             const i = this.inputs;
             const pilotSize = parseInt(i.pilotTeamSize, 10) || 8;
             const targetTeams = parseInt(i.targetTeams, 10) || 10;
-            const trainingWeeks = parseInt(i.trainingTimePerTeam, 10) || 4;
+            const trainingWeeks = Number(i.trainingTimePerTeam) || 4;
             const teamCost = Number(i.teamCostPerWeek);
             const infraCost = Number(i.infraReplicationCost);
-            const rampWeeks = parseInt(i.productivityRamp, 10) || 6;
+            const rampWeeks = Number(i.productivityRamp) || 6;
             const weeklyValue = Number(i.weeklyValuePerTeam);
 
             // --- Waves of 3 teams ---
@@ -21959,8 +22153,8 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
             for (let w = 0; w < totalWaves; w++) {
                 const teamsInWave = $am("teamsInWave","min",(waveSize),($am("teamsInWave","-",(targetTeams),(teamsDeployed))));
                 const waveStart = cumulativeWeeks;
-                const waveTrainingEnd = $am("waveTrainingEnd","+",(waveStart),(trainingWeeks));
-                const waveFullProductivity = $am("waveFullProductivity","+",(waveTrainingEnd),(rampWeeks));
+                const waveTrainingEnd = Number($am("waveTrainingEnd","fixed",($am("waveTrainingEnd","+",(waveStart),(trainingWeeks))),(2)));
+                const waveFullProductivity = Number($am("waveFullProductivity","fixed",($am("waveFullProductivity","+",(waveTrainingEnd),(rampWeeks))),(2)));
 
                 // Train-the-trainer: wave 2+ uses graduates as trainers, reducing training cost by 30%
                 const isTrainerAssisted = $am("isTrainerAssisted",">=",(w),(1));
@@ -21969,7 +22163,7 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
                 // Ramp productivity loss = weeks x (1 - productivity_curve) x team_cost
                 let rampProductivityLoss = 0;
                 for (let rw = 0; rw < rampWeeks; rw++) {
-                    (rampProductivityLoss=$am("rampProductivityLoss","+",(rampProductivityLoss),($am("rampProductivityLoss","*",($am("rampProductivityLoss","*",($am("rampProductivityLoss","-",(1),(productivityCurve(rw)))),(teamCost))),(teamsInWave)))));
+                    (rampProductivityLoss=$am("rampProductivityLoss","+",(rampProductivityLoss),($am("rampProductivityLoss","*",($am("rampProductivityLoss","*",($am("rampProductivityLoss","*",($am("rampProductivityLoss","min",(1),($am("rampProductivityLoss","-",(rampWeeks),(rw))))),($am("rampProductivityLoss","-",(1),(productivityCurve(rw)))))),(teamCost))),(teamsInWave)))));
                 }
 
                 const waveTrainingCost = $am("waveTrainingCost","*",($am("waveTrainingCost","*",($am("waveTrainingCost","*",(teamsInWave),(trainingWeeks))),(teamCost))),(trainingCostMultiplier));
@@ -22018,6 +22212,10 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
                     if ($am("startWeek",">=",(w.startWeek),(qStartWeek)) && $am("startWeek","<",(w.startWeek),(qEndWeek))) {
                         (qCost=$am("qCost","+",(qCost),(w.infraCost)));
                     }
+                    if ($am("trainingEndWeek","<",(w.trainingEndWeek),(qEndWeek)) && $am("fullProductivityWeek",">",(w.fullProductivityWeek),(qStartWeek))) {
+                        const rampOverlap = $am("rampOverlap","-",($am("rampOverlap","min",(w.fullProductivityWeek),(qEndWeek))),($am("rampOverlap","max",(w.trainingEndWeek),(qStartWeek))));
+                        (qCost=$am("qCost","+",(qCost),($am("qCost","*",($am("qCost","/",(w.rampLoss),(rampWeeks))),(rampOverlap)))));
+                    }
                 });
 
                 for (let week = qStartWeek; week < qEndWeek; week++) {
@@ -22042,7 +22240,7 @@ window.AmrScenarioModels.register("franchise", ({window,document,Alpine,setTimeo
                     value: $am("value","round",(cumulativeValue))
                 });
 
-                if ($am("weeklyValue",">",(weeklyValue),(0)) && !breakEvenQuarter && $am("cumulativeValue",">=",(cumulativeValue),(totalCost))) {
+                if ($am("weeklyValue",">",(weeklyValue),(0)) && !breakEvenQuarter && $am("cumulativeValue",">=",(cumulativeValue),(cumulativeCost))) {
                     breakEvenQuarter = q;
                 }
             }
@@ -22653,7 +22851,7 @@ window.AmrScenarioModels.register("reversementor", ({window,document,Alpine,setT
                 labels: this.result.pairs.map(p => `${p.senior}`),
                 datasets: [{
                     label: 'Topic Focus',
-                    data: this.result.pairs.map(() => this.result.totalSessions / this.result.pairs.length),
+                    data: this.result.pairs.map(() => this.result.totalSessions),
                     backgroundColor: this.result.pairs.map((_, i) => {
                         const colors = ['rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)', 'rgba(245,158,11,0.7)', 'rgba(239,68,68,0.7)', 'rgba(139,92,246,0.7)'];
                         return colors[i % colors.length];
@@ -22943,6 +23141,7 @@ TONE: Clear, empathetic, zero condescension. Think bilingual diplomat who bridge
 
         reset() {
             window.ForgeRuns?.cancel(this);
+            window.StorageHelpers?.clear('forge_jargon');
             this.inputs = { techTerm: '', businessTranslation: '', context: '', example: '', miscommunicationRisk: 3 };
             this.terms = [];
             this.searchQuery = '';
@@ -23219,6 +23418,7 @@ TONE: Urgent but methodical. Think military mission briefing meets management co
 
         reset() {
             this.clearReport();
+            window.StorageHelpers?.clear('forge_turnaround');
             this.inputs = { painPoint: '', budget: 500000, teamSize: 10, execSupport: 3 };
         }
     }));
@@ -23615,6 +23815,7 @@ TONE: Strategic, systems-thinking, obsessed with compounding effects. Think Amaz
 
         reset() {
             window.ForgeRuns?.cancel(this);
+            window.StorageHelpers?.clear('forge_flywheel');
             this.inputs = { nodeName: '' };
             this.nodes = [];
             this.links = [];
@@ -23695,12 +23896,14 @@ document.addEventListener('alpine:init', () => {
 
         runBuild() {
             const c = this.config;
+            const hardStop = c.fallbackType === 'hard-stop'; // nothing serves decisions
+            const roles = this._roles(c);
 
             // Auto-trigger thresholds
             const triggers = [
-                { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: 'Auto-rollback to fallback within ' + c.slaMinutes + ' min', severity: 'CRITICAL' },
-                { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: 'Page on-call; degrade to fallback', severity: 'HIGH' },
-                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: 'Auto-rollback + open incident', severity: 'CRITICAL' },
+                { id: 'drift',     label: 'Distribution Drift',  cond: `${c.driftMetric} > ${c.driftThreshold}`, action: (hardStop ? 'Stop the model automatically within ' : 'Auto-rollback to fallback within ') + c.slaMinutes + ' min', severity: 'CRITICAL' },
+                { id: 'latency',   label: 'Latency Breach',      cond: `p95 latency > ${c.latencyThresholdMs} ms for 5 min`, action: hardStop ? 'Page on-call; refuse new decisions' : 'Page on-call; degrade to fallback', severity: 'HIGH' },
+                { id: 'fpr',       label: 'False-positive ceiling', cond: `FPR > ${c.falsePositiveCeilingPct}%`, action: (hardStop ? 'Stop the model automatically' : 'Auto-rollback') + ' + open incident', severity: 'CRITICAL' },
                 { id: 'fairness',  label: 'Fairness Delta',      cond: `Demographic-parity delta > ${c.fairnessDeltaCeiling}`, action: 'Hard-stop; notify Compliance + ' + c.modelCommittee, severity: 'CRITICAL' },
                 { id: 'volume',    label: 'Anomalous Volume',    cond: 'Inference volume ±3σ from baseline for 10 min', action: 'Page on-call; investigate before rollback', severity: 'MEDIUM' }
             ];
@@ -23716,13 +23919,13 @@ document.addEventListener('alpine:init', () => {
 
             // Rollback runbook steps
             const steps = [
-                { n: 1, t: 'Cut traffic',       d: `Route 100% to fallback (${c.fallbackType}). Confirm via dashboard within 60 seconds.` },
+                { n: 1, t: 'Cut traffic',       d: (hardStop ? 'Stop the model and refuse all new decisions.' : `Route 100% to fallback (${c.fallbackType}).`) + ' Confirm via dashboard within 60 seconds.' },
                 { n: 2, t: 'Freeze model',      d: 'Mark model as DISABLED in registry. Block re-deployment by anyone but the kill-roles.' },
                 { n: 3, t: 'Snapshot evidence', d: 'Capture last 24 h of inputs/outputs/explanations to immutable storage. Hash + sign.' },
-                { n: 4, t: 'Notify',            d: `Page ${c.manualKillRoles.join(', ')}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
+                { n: 4, t: 'Notify',            d: `Page ${roles}; convene ${c.modelCommittee} within 1 h.` + (c.regulatorNotify ? ' File preliminary regulator notice within 24 h (' + c.jurisdiction + ').' : '') },
                 { n: 5, t: 'Investigate',       d: 'Compare drift / fairness / FPR diagnostics vs. baseline. Identify scope: model, data, infrastructure.' },
                 { n: 6, t: 'Customer comms',    d: 'If decisions impacted customers in last 30 days, draft remediation list and proactive outreach.' },
-                { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) leave on fallback indefinitely.' },
+                { n: 7, t: 'Decision gate',     d: 'Either (a) hot-fix + retest + redeploy with monitoring tighter, or (b) replace with new model, or (c) ' + (hardStop ? 'keep refusing decisions until a replacement is approved.' : 'leave on fallback indefinitely.') },
                 { n: 8, t: 'Post-mortem',       d: 'Blameless post-mortem within 14 days. Update this runbook with new triggers learned.' }
             ];
 
@@ -23731,16 +23934,18 @@ document.addEventListener('alpine:init', () => {
 
             // Control plane diagram description
             const controlPlane = [
-                'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
+                hardStop ? 'TRAFFIC SWITCH (feature flag) → sends decisions to the model or refuses them'
+                    : 'TRAFFIC SPLITTER (feature flag) → routes 0-100% to model OR fallback',
                 'METRICS COLLECTOR → publishes drift, FPR, latency, fairness metrics every 60s',
                 'ALERTING RULES → auto-trigger thresholds wired to PagerDuty + Slack #model-' + c.modelName,
-                'KILL ENDPOINT (auth-gated) → callable only by ' + c.manualKillRoles.join(', ') + ' via signed kill order',
+                'KILL ENDPOINT (auth-gated) → callable only by ' + roles + ' via signed kill order',
                 'EVIDENCE STORE → immutable ledger of all kill events, snapshots, regulator notices',
-                'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
+                hardStop ? 'HARD STOP → the refusal message must be live and load-tested at 110% peak'
+                    : 'FALLBACK SERVICE (' + c.fallbackType + ') → must be live and load-tested at 110% peak'
             ];
 
             this.result = {
-                config: { ...c },
+                config: { ...c, manualKillRoles: [...c.manualKillRoles] },
                 triggers, manualTriggers, steps, regulatorTemplate, controlPlane
             };
 
@@ -23752,6 +23957,10 @@ document.addEventListener('alpine:init', () => {
             } catch (_) {}
         },
 
+        _roles(c) {
+            return c.manualKillRoles.join(', ') || '[no kill role chosen yet]';
+        },
+
         _buildRegulatorTemplate(c) {
             return `[BANK NAME] — Preliminary Model Incident Notification (Article XX, ${c.jurisdiction})
 
@@ -23761,7 +23970,7 @@ Date: [DD-MMM-YYYY HH:MM]
 Model: ${c.modelName} (${c.decisionClass})
 
 1. WHAT HAPPENED
-On [DATE] at [TIME], an automated kill-switch fired on ${c.modelName} based on the following trigger(s): [TRIGGER NAME, THRESHOLD CROSSED]. The model has been taken offline; traffic is being served by ${c.fallbackType}.
+On [DATE] at [TIME], an automated kill-switch fired on ${c.modelName} based on the following trigger(s): [TRIGGER NAME, THRESHOLD CROSSED]. The model has been taken offline; ${c.fallbackType === 'hard-stop' ? 'new decisions are refused' : 'traffic is being served by ' + c.fallbackType}.
 
 2. CUSTOMER IMPACT
 Estimated number of affected customers in the last 30 days: [N].
@@ -23772,7 +23981,7 @@ We are conducting a customer-by-customer review and will commence outreach withi
 [Drift / Data quality / Adversarial input / Other] — full RCA within 14 days.
 
 4. INTERIM CONTROLS
-${c.fallbackType} is now serving 100% of decisions. ${c.modelCommittee} is convened. No re-deployment without their unanimous approval.
+${c.fallbackType === 'hard-stop' ? 'New decisions are refused until the investigation ends.' : c.fallbackType + ' is now serving 100% of decisions.'} ${c.modelCommittee} is convened. No re-deployment without their unanimous approval.
 
 5. NEXT TOUCH-POINT
 We will provide a written update within [N] working days, and a complete incident report within 30 days.
@@ -23792,7 +24001,7 @@ We will provide a written update within [N] working days, and a complete inciden
 Model: ${r.config.modelName}
 Decision class: ${r.config.decisionClass} (criticality: ${r.config.criticality})
 Fallback: ${r.config.fallbackType}
-Auth roles for manual kill: ${r.config.manualKillRoles.join(', ')}
+Auth roles for manual kill: ${this._roles(r.config)}
 Regulator notification required: ${r.config.regulatorNotify ? 'YES (' + r.config.jurisdiction + ')' : 'NO'}
 
 ### Auto-Triggers
@@ -23823,7 +24032,7 @@ TONE: Senior risk officer. Specific. Cite real incidents where useful. End with:
 
 Decision Class: ${r.config.decisionClass} | Criticality: ${r.config.criticality}
 Fallback: ${r.config.fallbackType}
-Authorized Kill Roles: ${r.config.manualKillRoles.join(', ')}
+Authorized Kill Roles: ${this._roles(r.config)}
 Quorum SLA: ${r.config.slaMinutes} min
 
 ## Auto-Triggers
@@ -23932,34 +24141,50 @@ Manual review required if:
             const text = s.toLowerCase();
 
             // Range: "between X and Y" — units optional
-            const range = /(?:^|\s)(?:is\s+)?between\s+([\$\d,.]+)\s+and\s+([\$\d,.]+)/.exec(text);
+            const range = /(?:^|\s)(?:is\s+)?between\s+([\$\d,.]+%?)\s+and\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (range) {
                 const field = this._guessField(text);
-                return { op: 'between', field, lo: this._num(range[1]), hi: this._num(range[2]) };
+                return { op: 'between', field, lo: this._amount(field, range[1], range[3]), hi: this._amount(field, range[2], range[3]), ...(range[2].includes('%') ? { unit: '%' } : {}) };
             }
 
-            // Less than / below / under
-            const lt = /(?:^|\s)(?:less\s+than|below|under|<\s*=?\s*|smaller\s+than)\s+([\$\d,.]+%?)/.exec(text);
+            // Less than / below / under / at most. "Not less than" is the opposite: at least.
+            const lt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(less\s+than|fewer\s+than|below|under|at\s+most|up\s+to|maximum\s+of|<\s*=?\s*|smaller\s+than|lower\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (lt) {
-                return { op: '<', field: this._guessField(text), value: this._num(lt[1]), unit: lt[1].includes('%') ? '%' : '' };
+                const op = /most|up|maximum|=/.test(lt[2]) ? '<=' : '<';
+                return this._comparison(text, lt[1] ? { '<': '>=', '<=': '>' }[op] : op, lt[3], lt[4]);
             }
 
-            // Greater than / above / at least / minimum
-            const gt = /(?:^|\s)(?:greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|more\s+than)\s+([\$\d,.]+%?)/.exec(text);
+            // Greater than / above / at least / minimum. "No more than" is the opposite: at most.
+            const gt = /(?:^|\s)((?:no|not|never|cannot)\s+(?:(?:be|have|to)\s+)?)?(greater\s+than|above|over|at\s+least|minimum\s+of|>\s*=?\s*|exceeds?|larger\s+than|higher\s+than|more\s+than)\s+([\$\d,.]+%?)(?:\s+(year))?/.exec(text);
             if (gt) {
-                return { op: '>=', field: this._guessField(text), value: this._num(gt[1]), unit: gt[1].includes('%') ? '%' : '' };
+                const op = /least|minimum|=/.test(gt[2]) ? '>=' : '>';
+                return this._comparison(text, gt[1] ? { '>': '<=', '>=': '<' }[op] : op, gt[3], gt[4]);
+            }
+
+            // The limit comes first: "650 or higher", "40% or less"
+            const orMore = /((?:not|never|cannot)\s+(?:(?:be|have)\s+)?)?([\$\d,.]+%?)\s+(?:(year)s?\s+|months?\s+)?or\s+(?:(more|higher|above|over|older|greater)|less|fewer|lower|below|under)\b/.exec(text);
+            if (orMore) {
+                // "Not 40% or higher" is the opposite: below 40%.
+                const op = orMore[4] ? '>=' : '<=';
+                return this._comparison(text, orMore[1] ? { '>=': '<', '<=': '>' }[op] : op, orMore[2], orMore[3]);
+            }
+
+            // Time window: "in the last X years/months"
+            const window = /\b(?:with)?in\s+the\s+last\s+(\d+)\s+(year|month|day)s?/.exec(text);
+            if (window) {
+                const op = /\b(?:no|not|never|without)\b/.test(text) ? 'not within' : 'within';
+                // An event keeps its own name: "no missed payments" is missed_payments. Bankruptcy is
+                // the only known field that is an event. "Customer missed a payment" is not about identity.
+                const known = this._guessField(text);
+                const event = known !== 'bankruptcyHistory' && (/\b(?:no|not|never|without)\s+([\w\s-]+?)\s+(?:with)?in\s+the\s+last/.exec(text)
+                    || /^(.+?)\s+(?:with)?in\s+the\s+last/.exec(text));
+                return { op, field: event ? this._normaliseField(event[1].trim()) : known, window: { value: parseInt(window[1]), unit: window[2] } };
             }
 
             // Boolean negative: "not employed", "no bankruptcy", "without"
             const negBool = /(?:^|\s)(?:no|not|without|never|none)\s+([\w\s-]+?)(?:\s+in|\s+for|\s+within|\.|$)/.exec(text);
             if (negBool) {
                 return { op: 'not', field: this._normaliseField(negBool[1].trim()), value: true };
-            }
-
-            // Time window: "in the last X years/months"
-            const window = /\bin\s+the\s+last\s+(\d+)\s+(year|month|day)s?/.exec(text);
-            if (window) {
-                return { op: 'within', field: this._guessField(text), window: { value: parseInt(window[1]), unit: window[2] } };
             }
 
             // Equality: "is X" or "equals X"
@@ -23971,16 +24196,26 @@ Manual review required if:
             return null;
         },
 
+        _comparison(text, op, raw, inYears) {
+            const field = this._guessField(text);
+            return { op, field, value: this._amount(field, raw, inYears), unit: raw.includes('%') ? '%' : '' };
+        },
+
+        // Fields counted in months take a policy written in years times 12.
+        _amount(field, raw, inYears) {
+            return $am("_amount","*",(this._num(raw)),(inYears && field.endsWith('Months') ? 12 : 1));
+        },
+
         _guessField(t) {
             const low = t.toLowerCase();
             if (/dti|debt[\-\s]?to[\-\s]?income/i.test(low)) return 'dti';
             if (/credit\s+score|fico/i.test(low)) return 'creditScore';
+            if (/self[\s-]?employ/i.test(low)) return 'selfEmployedMonths';
             if (/employ(?:ed|ment)/i.test(low)) return 'employmentMonths';
-            if (/age|years?\s+old|18\+/i.test(low)) return 'age';
+            if (/\bage[ds]?\b|years?\s+old|18\+/i.test(low)) return 'age';
             if (/loan\s+amount|amount/i.test(low)) return 'loanAmount';
             if (/bankrupt(?:cy)?/i.test(low)) return 'bankruptcyHistory';
             if (/active\s+loan|application/i.test(low)) return 'activeApplications';
-            if (/self[\s-]?employ/i.test(low)) return 'selfEmployedMonths';
             if (/income|salary|earnings/i.test(low)) return 'income';
             if (/customer|kyc|identity/i.test(low)) return 'kycVerified';
             return 'condition';
@@ -23995,47 +24230,82 @@ Manual review required if:
         },
 
         // ===== Test case generator =====
+        // The value that just meets a rule, for example one more than "more than 3".
+        _meets(r) {
+            if (r.op === '<') return $am("_meets","-",(r.value),(r.unit === '%' ? 0.5 : 1));
+            if (r.op === '>') return $am("_meets","+",(r.value),(1));
+            if (r.op === 'between') return r.lo;
+            if (r.op === 'within') return true;
+            if (r.op === 'not within') return false;
+            return r.value;
+        },
+
+        // What the compiled rules decide for one applicant.
+        _decide(rules, input) {
+            const met = r => {
+                const v = input[r.field];
+                if ($am("met","===",(v),(undefined))) return null; // Not something these test applicants describe
+                if (r.op === 'within') return $am("met","===",(v),(true));
+                if (r.op === 'not within') return $am("met","===",(v),(false));
+                if (typeof v !== 'number') return null;
+                if (r.op === '<') return $am("met","<",(v),(r.value));
+                if (r.op === '<=') return $am("met","<=",(v),(r.value));
+                if (r.op === '>') return $am("met",">",(v),(r.value));
+                if (r.op === '>=') return $am("met",">=",(v),(r.value));
+                if (r.op === 'between') return $am("met",">=",(v),(r.lo)) && $am("met","<=",(v),(r.hi));
+                return null;
+            };
+            if (rules.some(r => (r.section === 'reject' && met(r)) || (r.section === 'approve' && $am("_decide","===",(met(r)),(false))))) return 'REJECT';
+            return rules.some(r => r.section === 'review' && met(r)) ? 'REVIEW' : 'APPROVE';
+        },
+
         _generateTestCases(rules, count) {
             const cases = [];
             const baselinePass = { dti: 30, creditScore: 720, employmentMonths: 12, age: 28, loanAmount: 10000, bankruptcyHistory: false, activeApplications: 1, selfEmployedMonths: 36, income: 60000, kycVerified: true };
+            // Move the baseline applicant inside any approval rule it would miss.
+            for (const r of rules) {
+                if (r.section === 'approve' && r.field in baselinePass && this._decide([r], baselinePass) === 'REJECT') baselinePass[r.field] = this._meets(r);
+            }
+            const add = (kind, label, change = {}) => {
+                const input = { ...baselinePass, ...change };
+                cases.push({ kind, label, expected: this._decide(rules, input), input });
+            };
+            // The first rule in a section that decides the case on its own.
+            const trigger = (section, decision) => rules
+                .filter(r => $am("trigger","===",(r.section),(section)) && r.field in baselinePass)
+                .map(r => ({ [r.field]: this._meets(r) }))
+                .find(change => $am("trigger","===",(this._decide(rules, { ...baselinePass, ...change })),(decision)));
 
-            // Baseline approve
-            cases.push({ kind: 'pass', label: 'Baseline approve', expected: 'APPROVE', input: { ...baselinePass } });
+            add('pass', `Baseline ${this._decide(rules, baselinePass).toLowerCase()}`);
+
+            // Reject and manual-review branches come first, so a short list still covers them
+            const reject = trigger('reject', 'REJECT');
+            if (reject) add('fail', 'Reject branch active', reject);
+            const review = trigger('review', 'REVIEW');
+            if (review) add('edge', 'Manual review required', review);
 
             // Edge cases (just on the boundary)
             for (const r of rules) {
                 if (r.section !== 'approve') continue;
-                if (r.op === '<' && r.field === 'dti') {
-                    cases.push({ kind: 'edge', label: 'DTI just under cap', expected: 'APPROVE', input: { ...baselinePass, dti: $am("dti","-",(r.value),(0.5)) } });
-                    cases.push({ kind: 'edge', label: 'DTI exactly at cap', expected: 'REJECT', input: { ...baselinePass, dti: r.value } });
-                    cases.push({ kind: 'fail', label: 'DTI 5% over cap',     expected: 'REJECT', input: { ...baselinePass, dti: $am("dti","+",(r.value),(5)) } });
+                if (['<', '<='].includes(r.op) && r.field === 'dti') {
+                    add('edge', 'DTI just under cap', { dti: $am("dti","-",(r.value),(0.5)) });
+                    add('edge', 'DTI exactly at cap', { dti: r.value });
+                    add('fail', 'DTI 5% over cap', { dti: $am("dti","+",(r.value),(5)) });
                 }
-                if (r.op === '>=' && r.field === 'creditScore') {
-                    cases.push({ kind: 'edge', label: 'Credit score at floor', expected: 'APPROVE', input: { ...baselinePass, creditScore: r.value } });
-                    cases.push({ kind: 'edge', label: 'Credit score 1 below', expected: 'REJECT', input: { ...baselinePass, creditScore: $am("creditScore","-",(r.value),(1)) } });
-                    cases.push({ kind: 'fail', label: 'Credit score 100 below', expected: 'REJECT', input: { ...baselinePass, creditScore: $am("creditScore","-",(r.value),(100)) } });
+                if (['>', '>='].includes(r.op) && r.field === 'creditScore') {
+                    add('edge', 'Credit score at floor', { creditScore: r.value });
+                    add('edge', 'Credit score 1 below', { creditScore: $am("creditScore","-",(r.value),(1)) });
+                    add('fail', 'Credit score 100 below', { creditScore: $am("creditScore","-",(r.value),(100)) });
                 }
-                if (r.op === '>=' && r.field === 'employmentMonths') {
-                    cases.push({ kind: 'edge', label: 'Employment exactly at floor', expected: 'APPROVE', input: { ...baselinePass, employmentMonths: r.value } });
-                    cases.push({ kind: 'fail', label: 'Employment 1 month under',     expected: 'REJECT', input: { ...baselinePass, employmentMonths: $am("employmentMonths","-",(r.value),(1)) } });
+                if (['>', '>='].includes(r.op) && r.field === 'employmentMonths') {
+                    add('edge', 'Employment exactly at floor', { employmentMonths: r.value });
+                    add('fail', 'Employment 1 month under', { employmentMonths: $am("employmentMonths","-",(r.value),(1)) });
                 }
                 if (r.op === 'between' && r.field === 'loanAmount') {
-                    cases.push({ kind: 'edge', label: 'Loan at minimum', expected: 'APPROVE', input: { ...baselinePass, loanAmount: r.lo } });
-                    cases.push({ kind: 'edge', label: 'Loan at maximum', expected: 'APPROVE', input: { ...baselinePass, loanAmount: r.hi } });
-                    cases.push({ kind: 'fail', label: 'Loan over maximum', expected: 'REJECT', input: { ...baselinePass, loanAmount: $am("loanAmount","+",(r.hi),(1)) } });
+                    add('edge', 'Loan at minimum', { loanAmount: r.lo });
+                    add('edge', 'Loan at maximum', { loanAmount: r.hi });
+                    add('fail', 'Loan over maximum', { loanAmount: $am("loanAmount","+",(r.hi),(1)) });
                 }
-            }
-
-            // Reject branch
-            const reject = rules.find(r => r.section === 'reject');
-            if (reject) {
-                cases.push({ kind: 'fail', label: 'Reject branch active', expected: 'REJECT', input: { ...baselinePass, bankruptcyHistory: true } });
-            }
-
-            // Manual-review branch
-            const review = rules.find(r => r.section === 'review');
-            if (review) {
-                cases.push({ kind: 'edge', label: 'Manual review required', expected: 'REVIEW', input: { ...baselinePass, loanAmount: 30000 } });
             }
 
             // Trim to requested count
@@ -24055,7 +24325,7 @@ Manual review required if:
                     section: r.section.toUpperCase(),
                     field: r.field,
                     op: r.op,
-                    value: r.op === 'between' ? `[${r.lo}, ${r.hi}]` : ($am("value","!==",(r.value),(undefined)) ? r.value : ''),
+                    value: r.op === 'between' ? `[${r.lo}${r.unit || ''}, ${r.hi}${r.unit || ''}]` : r.window ? `${r.window.value} ${r.window.unit}${$am("value","===",(r.window.value),(1)) ? '' : 's'}` : ($am("value","!==",(r.value),(undefined)) ? r.value : ''),
                     raw: r.raw
                 })),
                 meta: {
@@ -24080,8 +24350,9 @@ Manual review required if:
             for (const r of parsed) (grouped[r.section] || []).push(r);
             const fmt = r => {
                 const f = r.field;
-                if (r.op === 'between') return `${f} in [${r.lo}, ${r.hi}]`;
+                if (r.op === 'between') return `${f} in [${r.lo}${r.unit || ''}, ${r.hi}${r.unit || ''}]`;
                 if (r.op === 'within') return `${f} occurred within last ${r.window.value} ${r.window.unit}(s)`;
+                if (r.op === 'not within') return `no ${f} within last ${r.window.value} ${r.window.unit}(s)`;
                 if (r.op === 'not') return `no ${f}`;
                 return `${f} ${r.op} ${r.value}${r.unit || ''}`;
             };
@@ -24260,9 +24531,11 @@ TONE: Senior in-house counsel reviewing an outside vendor's work product. Specif
             this.result = null;
             const defer = window.ForgeRuns?.scheduler(this) ?? setTimeout;
             defer(() => {
-                const senseScore = $am("senseScore","round",($am("senseScore","/",(Object.values(this.gears.sense).reduce((s, v) => $am("senseScore","+",(s),(v)), 0)),(Object.keys(this.gears.sense).length))));
-                const decideScore = $am("decideScore","round",($am("decideScore","/",(Object.values(this.gears.decide).reduce((s, v) => $am("decideScore","+",(s),(v)), 0)),(Object.keys(this.gears.decide).length))));
-                const executeScore = $am("executeScore","round",($am("executeScore","/",(Object.values(this.gears.execute).reduce((s, v) => $am("executeScore","+",(s),(v)), 0)),(Object.keys(this.gears.execute).length))));
+                // Two decimals: rounding to whole points can name the wrong bottleneck
+                const average = gear => $am("average","/",($am("average","round",($am("average","*",($am("average","/",(Object.values(gear).reduce((s, v) => $am("average","+",(s),(v)), 0)),(Object.keys(gear).length))),(100))))),(100));
+                const senseScore = average(this.gears.sense);
+                const decideScore = average(this.gears.decide);
+                const executeScore = average(this.gears.execute);
 
                 // Rotation speed = harmonic mean (constrained by weakest gear)
                 const harmonic = $am("harmonic","/",(3),($am("harmonic","+",($am("harmonic","+",($am("harmonic","/",(1),(senseScore))),($am("harmonic","/",(1),(decideScore))))),($am("harmonic","/",(1),(executeScore))))));
@@ -24728,7 +25001,7 @@ window.AmrScenarioModels.register("bioniceconomics", ({window,document,Alpine,se
                 const baselineCost = $am("baselineCost","*",(s.engineers),(s.avgFTECostK));
 
                 // Bionic squad scenarios
-                const adoptionFraction = $am("adoptionFraction","/",(this.bionicAdoptionTarget),(100));
+                const adoptionFraction = $am("adoptionFraction","/",(this.bionicAdoptionTarget),(80)); // the multiplier is defined at 80% adoption
                 const effectiveMultiplier = $am("effectiveMultiplier","+",(1),($am("effectiveMultiplier","*",($am("effectiveMultiplier","-",(this.velocityMultiplierAtTarget),(1))),(adoptionFraction))));
                 const equivalentCapacity = $am("equivalentCapacity","*",(s.engineers),(effectiveMultiplier)); // FTE-equivalent capacity
 
@@ -24740,7 +25013,7 @@ window.AmrScenarioModels.register("bioniceconomics", ({window,document,Alpine,se
 
                 // Klarna math: replace 700 agents with 1 AI assistant. Calibrate "smaller team for same output"
                 const smallerSquadSize = $am("smallerSquadSize","ceil",($am("smallerSquadSize","/",(s.engineers),(effectiveMultiplier))));
-                const savingsIfShrinkK = $am("savingsIfShrinkK","-",($am("savingsIfShrinkK","*",($am("savingsIfShrinkK","-",(s.engineers),(smallerSquadSize))),(s.avgFTECostK))),($am("savingsIfShrinkK","*",(smallerSquadSize),(s.genaiToolingPerSeatK))));
+                const savingsIfShrinkK = $am("savingsIfShrinkK","===",(smallerSquadSize),(s.engineers)) ? 0 : $am("savingsIfShrinkK","-",($am("savingsIfShrinkK","*",($am("savingsIfShrinkK","-",(s.engineers),(smallerSquadSize))),(s.avgFTECostK))),($am("savingsIfShrinkK","*",(smallerSquadSize),(s.genaiToolingPerSeatK))));
 
                 // Velocity Trap: code generation outpaces compliance review
                 const newPrCycleDays = $am("newPrCycleDays","max",(1),($am("newPrCycleDays","/",($am("newPrCycleDays","round",($am("newPrCycleDays","*",($am("newPrCycleDays","/",(s.currentPrCycleDays),(effectiveMultiplier))),(10))))),(10))));
@@ -24869,7 +25142,7 @@ TONE: Practical, engineering-grounded, calibrated for a VP Engineering + CTO dis
         runQueueModel() {
             const q = this.queue;
             // Apply bionic multiplier to PR rate
-            const adoptionFraction = $am("adoptionFraction","/",(this.bionicAdoptionTarget),(100));
+            const adoptionFraction = $am("adoptionFraction","/",(this.bionicAdoptionTarget),(80));
             const effectiveMultiplier = $am("effectiveMultiplier","+",(1),($am("effectiveMultiplier","*",($am("effectiveMultiplier","-",(this.velocityMultiplierAtTarget),(1))),(adoptionFraction))));
             const lambdaBaseline = parseFloat(q.prsPerDayBaseline) || 4; // arrivals/day BEFORE bionic
             const lambda = $am("lambda","*",(lambdaBaseline),(effectiveMultiplier));          // arrivals/day AFTER bionic
@@ -25040,6 +25313,11 @@ document.addEventListener('alpine:init', () => {
             this.fields.splice(i, 1);
         },
 
+        // JSON quoting is valid in YAML, also for quotes and backslashes.
+        yamlName(name) {
+            return /^(?!(?:true|false|null|yes|no|on|off|y|n)$)[a-z_][\w.-]*$/i.test(name) ? name : JSON.stringify(name);
+        },
+
         // Ship-readiness gate
         get readiness() {
             const issues = [];
@@ -25049,6 +25327,8 @@ document.addEventListener('alpine:init', () => {
             if (!this.fields.some(f => f.isPK)) issues.push('At least one Primary Key required');
             this.fields.forEach((f, i) => {
                 if (!f.name.trim()) issues.push(`Field #${i + 1}: name missing`);
+                else if (this.fields.findIndex(o => o.name.trim() === f.name.trim()) < i) issues.push(`Field #${i + 1}: name "${f.name}" is already used`);
+                if ([f.min, f.max].some(v => !Number.isFinite(Number(v)))) issues.push(`Field "${f.name}": minimum and maximum must be plain numbers`);
                 if (!f.owner.trim()) issues.push(`Field "${f.name}": owner missing`);
                 if (f.isPII && f.nullable) issues.push(`PII field "${f.name}" cannot be nullable`);
             });
@@ -25089,7 +25369,7 @@ document.addEventListener('alpine:init', () => {
             const props = {};
             const required = [];
             this.fields.forEach(f => {
-                const t = (f.type === 'float' || f.type === 'integer') ? 'number'
+                const t = f.type === 'float' ? 'number'
                        : (f.type === 'date' || f.type === 'datetime' || f.type === 'uuid') ? 'string'
                        : f.type;
                 const prop = { type: f.nullable ? [t, 'null'] : t };
@@ -25130,25 +25410,28 @@ document.addEventListener('alpine:init', () => {
             lines.push('version: 2');
             lines.push('');
             lines.push('models:');
-            lines.push(`  - name: ${this.contract.productName}`);
-            lines.push(`    description: "${this.contract.description}"`);
+            lines.push(`  - name: ${this.yamlName(this.contract.productName)}`);
+            lines.push(`    description: ${JSON.stringify(this.contract.description)}`);
             lines.push(`    meta:`);
-            lines.push(`      owner: "${this.contract.domainOwner}"`);
+            lines.push(`      owner: ${JSON.stringify(this.contract.domainOwner)}`);
             lines.push(`      slo_freshness_minutes: ${this.contract.sloFreshness}`);
             lines.push(`      slo_completeness_pct: ${this.contract.sloCompleteness}`);
             lines.push(`      slo_accuracy_pct: ${this.contract.sloAccuracy}`);
             lines.push('    columns:');
             this.fields.forEach(f => {
-                lines.push(`      - name: ${f.name}`);
-                if (f.notes) lines.push(`        description: "${f.notes.replace(/"/g, '\\"')}"`);
+                const tests = [];
+                lines.push(`      - name: ${this.yamlName(f.name)}`);
+                if (f.notes) lines.push(`        description: ${JSON.stringify(f.notes)}`);
                 if (f.isPII) lines.push('        meta:\n          contains_pii: true');
-                lines.push('        tests:');
-                if (!f.nullable) lines.push('          - not_null');
-                if (f.isPK)      lines.push('          - unique');
-                if (f.regex)     lines.push(`          - dbt_utils.expression_is_true:\n              expression: "${f.name} ~ '${f.regex}'"`);
-                if (f.min !== '' && f.max !== '') {
-                    lines.push(`          - dbt_utils.accepted_range:\n              min_value: ${f.min}\n              max_value: ${f.max}`);
+                if (!f.nullable) tests.push('          - not_null');
+                if (f.isPK)      tests.push('          - unique');
+                // dbt_utils puts the column name in front of the expression.
+                if (f.regex)     tests.push(`          - dbt_utils.expression_is_true:\n              expression: ${JSON.stringify(`~ '${f.regex.replace(/'/g, "''")}'`)}`);
+                if (f.min !== '' || f.max !== '') {
+                    tests.push('          - dbt_utils.accepted_range:' +
+                        (f.min !== '' ? `\n              min_value: ${f.min}` : '') + (f.max !== '' ? `\n              max_value: ${f.max}` : ''));
                 }
+                if (tests.length) lines.push('        tests:', ...tests);
             });
             return lines.join('\n');
         },
@@ -25160,8 +25443,9 @@ document.addEventListener('alpine:init', () => {
                 if (!f.nullable) expectations.push({ expectation_type: 'expect_column_values_to_not_be_null', kwargs: { column: f.name, mostly: completeness } });
                 if (f.isPK)      expectations.push({ expectation_type: 'expect_column_values_to_be_unique', kwargs: { column: f.name } });
                 if (f.regex)     expectations.push({ expectation_type: 'expect_column_values_to_match_regex', kwargs: { column: f.name, regex: f.regex } });
-                if (f.min !== '' && f.max !== '') {
-                    expectations.push({ expectation_type: 'expect_column_values_to_be_between', kwargs: { column: f.name, min_value: parseFloat(f.min), max_value: parseFloat(f.max) } });
+                if (f.min !== '' || f.max !== '') {
+                    expectations.push({ expectation_type: 'expect_column_values_to_be_between', kwargs: { column: f.name,
+                        ...(f.min !== '' && { min_value: parseFloat(f.min) }), ...(f.max !== '' && { max_value: parseFloat(f.max) }) } });
                 }
             });
             return JSON.stringify({
@@ -25179,6 +25463,9 @@ document.addEventListener('alpine:init', () => {
         },
 
         buildAlertConfig() {
+            const timeField = (this.fields.find(f => f.type === 'datetime') || this.fields.find(f => f.type === 'date'))?.name || '<timestamp_column>';
+            const required = this.fields.filter(f => !f.nullable || f.isPK).map(f => `${f.name} IS NULL`).join(' OR ');
+            const share = pct => Number((pct / 100).toFixed(6));
             return JSON.stringify({
                 alert_name: `${this.contract.productName}_contract_violation`,
                 description: `Triggers when ${this.contract.productName} data contract is violated`,
@@ -25187,19 +25474,19 @@ document.addEventListener('alpine:init', () => {
                 rules: [
                     {
                         name: 'freshness',
-                        query: `MAX(submitted_at) < NOW() - INTERVAL ${this.contract.sloFreshness} MINUTE`,
+                        query: `MAX(${timeField}) < NOW() - INTERVAL ${this.contract.sloFreshness} MINUTE`,
                         severity: 'P2',
                         runbook: `Pipeline stalled — investigate upstream producer (${this.contract.domainOwner})`
                     },
                     {
                         name: 'completeness',
-                        query: `(COUNT(*) - COUNT_IF(critical_field IS NULL)) / COUNT(*) < ${(this.contract.sloCompleteness / 100).toFixed(4)}`,
+                        query: `(COUNT(*) - COUNT_IF(${required})) / COUNT(*) < ${share(this.contract.sloCompleteness)}`,
                         severity: 'P1',
                         runbook: `Bad data shipping — block downstream consumers, page producer`
                     },
                     {
                         name: 'accuracy',
-                        query: `regex_pass_rate < ${(this.contract.sloAccuracy / 100).toFixed(4)}`,
+                        query: `regex_pass_rate < ${share(this.contract.sloAccuracy)}`,
                         severity: 'P1',
                         runbook: `Schema drift detected — check producer release notes`
                     }
@@ -25711,7 +25998,7 @@ TONE: Practical, code-grounded. Provide specific config snippets where useful.`;
             const r = this.result;
 
             const stackLines = r.roadmap.map((l, idx) =>
-                `${$am("stackLines","+",(idx),(1))}. **${l.layer}** | Age: ${l.age}yr | Voltage: ${l.voltage} | Rung ${l.rung} (${l.rungName}): ${l.action}`
+                `${$am("stackLines","+",(idx),(1))}. **${l.layer}** | Age: ${l.age}yr | Voltage: ${l.voltage} | Criticality: ${r.stack[idx].criticality}/10 | Rung ${l.rung} (${l.rungName}): ${l.action}`
             ).join('\n');
 
             const hopLines = r.hops.map(h =>
@@ -26667,26 +26954,32 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
 
                 // Workforce pivot — 3 R's (Retrain, Redeploy, Release)
                 const oldTellers = c.tellers;
-                const tellersAfter = $am("tellersAfter","max",(0),($am("tellersAfter","-",(oldTellers),(2)))); // 2 fewer teller stations needed
-                const retrain = $am("retrain","ceil",($am("retrain","*",(oldTellers),(0.5))));
-                const redeploy = $am("redeploy","min",($am("redeploy","-",(oldTellers),(retrain))),($am("redeploy","ceil",($am("redeploy","*",(oldTellers),(0.3))))));
-                const release = $am("release","-",($am("release","-",(oldTellers),(retrain))),(redeploy));
+                // The new zones replace two teller stations. Without a redesign, nothing changes.
+                const tellersAfter = chosen.length ? $am("tellersAfter","max",(0),($am("tellersAfter","-",(oldTellers),(2)))) : oldTellers;
+                const pivot = chosen.length ? oldTellers : 0;
+                const retrain = $am("retrain","ceil",($am("retrain","*",(pivot),(0.5))));
+                const redeploy = $am("redeploy","min",($am("redeploy","-",(pivot),(retrain))),($am("redeploy","ceil",($am("redeploy","*",(pivot),(0.3))))));
+                const release = $am("release","-",($am("release","-",(pivot),(retrain))),(redeploy));
 
                 // Branch financials projected
                 const oldAdvisoryVisitsPerDay = $am("oldAdvisoryVisitsPerDay","*",(c.footfallDaily),($am("oldAdvisoryVisitsPerDay","/",(c.advisoryVisits),(100))));
                 const newFootfall = $am("newFootfall","*",(c.footfallDaily),($am("newFootfall","+",(1),($am("newFootfall","/",(footfallLiftPct),(100))))));
                 const newAdvisoryVisits = $am("newAdvisoryVisits","*",(newFootfall),($am("newAdvisoryVisits","min",(0.6),($am("newAdvisoryVisits","/",($am("newAdvisoryVisits","+",(c.advisoryVisits),(advisoryLiftPct))),(100))))));
                 const advisoryRevenuePerVisit = 60; // calibrated heuristic
-                const advisoryAnnualRevenue = $am("advisoryAnnualRevenue","round",($am("advisoryAnnualRevenue","*",($am("advisoryAnnualRevenue","*",(newAdvisoryVisits),(advisoryRevenuePerVisit))),(250))));
+                // Only the extra visits are a gain. The branch already earns the old ones.
+                const advisoryAnnualRevenue = $am("advisoryAnnualRevenue","round",($am("advisoryAnnualRevenue","*",($am("advisoryAnnualRevenue","*",($am("advisoryAnnualRevenue","-",(newAdvisoryVisits),(oldAdvisoryVisitsPerDay))),(advisoryRevenuePerVisit))),(250))));
 
                 const tellerSavingsAnnual = $am("tellerSavingsAnnual","*",($am("tellerSavingsAnnual","-",(oldTellers),(tellersAfter))),(55000)); // avg teller cost
                 const totalAnnualBenefit = $am("totalAnnualBenefit","+",(advisoryAnnualRevenue),(tellerSavingsAnnual));
-                const paybackMonths = $am("paybackMonths","/",($am("paybackMonths","*",(totalCapex),(1000))),($am("paybackMonths","max",(1),($am("paybackMonths","/",(totalAnnualBenefit),(12))))));
+                const paybackMonths = $am("paybackMonths",">",(totalAnnualBenefit),(0)) ? $am("paybackMonths","/",($am("paybackMonths","*",(totalCapex),(1000))),($am("paybackMonths","/",(totalAnnualBenefit),(12)))) : Infinity;
 
                 let verdict, verdictColor;
                 if ($am("totalRedesignSqFt",">",(totalRedesignSqFt),(c.sqFt))) {
                     verdict = 'INSUFFICIENT SPACE — remove zones or add ' + ($am("verdict","-",(totalRedesignSqFt),(c.sqFt))) + ' sq ft before investing.';
                     verdictColor = 'text-red-400';
+                } else if (!chosen.length) {
+                    verdict = 'NO REDESIGN YET — choose at least one zone';
+                    verdictColor = 'text-orange-400';
                 } else if ($am("paybackMonths","<=",(paybackMonths),(12)) && $am("npsLift",">=",(npsLift),(25))) { verdict = 'STRONG PHYGITAL CASE — Virgin-class'; verdictColor = 'text-green-400'; }
                 else if ($am("paybackMonths","<=",(paybackMonths),(24)) && $am("npsLift",">=",(npsLift),(15))) { verdict = 'BUILDABLE — Apple-Store-Lite'; verdictColor = 'text-yellow-400'; }
                 else { verdict = 'EXPERIMENTAL — Pilot one branch first'; verdictColor = 'text-orange-400'; }
@@ -26696,7 +26989,7 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
                     utilizationPct, npsLift, advisoryLiftPct, footfallLiftPct, txnReducePct,
                     oldTellers, tellersAfter, retrain, redeploy, release,
                     advisoryAnnualRevenue, tellerSavingsAnnual, totalAnnualBenefit,
-                    paybackMonths: $am("paybackMonths","round",(paybackMonths)),
+                    paybackMonths: Number.isFinite(paybackMonths) ? $am("paybackMonths","round",(paybackMonths)) : null, // null: it never pays back
                     verdict, verdictColor
                 };
 
@@ -26732,7 +27025,7 @@ window.AmrScenarioModels.register("phygital", ({window,document,Alpine,setTimeou
 - **Verdict:** ${r.verdict}
 - **Total CapEx:** $${r.totalCapex}K
 - **Annual Benefit:** $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.totalAnnualBenefit),(1000))),(0))}K (advisory uplift $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.advisoryAnnualRevenue),(1000))),(0))}K + teller savings $${$am("generatePrompt","fixed",($am("generatePrompt","/",(r.tellerSavingsAnnual),(1000))),(0))}K)
-- **Payback:** ${r.paybackMonths} months
+- **Payback:** ${$am("generatePrompt","===",(r.paybackMonths),(null)) ? 'none, the redesign adds no benefit' : r.paybackMonths + ' months'}
 - **NPS Lift:** ${r.npsLift} pts
 - **Footfall Lift:** ${r.footfallLiftPct}% • **Advisory Lift:** ${r.advisoryLiftPct}%
 
@@ -27052,9 +27345,17 @@ window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTi
 
             // Phasing
             const phasing = [];
-            if ($am("startLevel","<=",(startLevel),(1))) phasing.push({ phase: 'Q1-Q2', level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
-            if ($am("startLevel","<=",(startLevel),(2))) phasing.push({ phase: 'Q3-Q4', level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
-            if ($am("startLevel","<=",(startLevel),(3))) phasing.push({ phase: 'Year 2', level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
+            // The first step always starts now. With no level ready, that step closes the Level 1 gaps.
+            const slots = ['Q1-Q2', 'Q3-Q4', 'Year 2', 'Year 3'];
+            const next = () => slots[phasing.length];
+            if ($am("startLevel","===",(startLevel),(0))) {
+                const gaps = [['data', levels[0].dataGap], ['governance', levels[0].govGap], ['engineering', levels[0].engGap]]
+                    .filter(([, gap]) => $am("gaps",">",(gap),(0))).map(([name, gap]) => `${name} +${gap}`).join(', ');
+                phasing.push({ phase: next(), level: 0, action: `Close the Level 1 gaps: ${gaps}. Do not ship AI yet.` });
+            }
+            if ($am("startLevel","<=",(startLevel),(1))) phasing.push({ phase: next(), level: 1, action: 'Ship Oracle (Predictive). Establish bias monitoring + model cards.' });
+            if ($am("startLevel","<=",(startLevel),(2))) phasing.push({ phase: next(), level: 2, action: 'Add Creator (Generative). Deploy AI Gateway + RAG over Gold-tier data.' });
+            if ($am("startLevel","<=",(startLevel),(3))) phasing.push({ phase: next(), level: 3, action: 'Promote to Actor (Agentic). Full FACTS + kill-switch + on-call humans.' });
 
             // Verdict
             let verdict, verdictColor;
@@ -27091,7 +27392,7 @@ window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTi
             const r = this.result;
             const levLines = r.levels.map(l => `### Level ${l.n}: ${l.name}\n- Status: ${l.goNoGo}\n- Application for ${r.uc.label}: ${l.example}\n- Data needs: ${l.dataNeeds}\n- Governance: ${l.governanceBumps}\n- ROI horizon: ${l.roiMonths} months\n- FACTS checks: ${l.factsChecks.join(', ')}\n- Gaps to close: data ${l.dataGap}, gov ${l.govGap}, eng ${l.engGap}`).join('\n\n');
 
-            const phaseLines = r.phasing.map(p => `- ${p.phase}: Level ${p.level} — ${p.action}`).join('\n');
+            const phaseLines = r.phasing.map(p => `- ${p.phase}: ${p.level ? 'Level ' + p.level : 'Prepare'} — ${p.action}`).join('\n');
 
             return `ACT AS: A Bilingual Executive AI Strategy Consultant designing a Ch.10 Three-Level AI roadmap.
 
@@ -27099,7 +27400,7 @@ window.AmrScenarioModels.register("threelevelai", ({window,document,Alpine,setTi
 **${r.uc.label}** | Data Richness: ${r.uc.dataRichness}/10 | Risk Tolerance: ${r.uc.riskTolerance}/10
 
 ## VERDICT
-${r.verdict} — Recommend starting at Level ${r.startLevel}
+${r.verdict} — ${r.startLevel ? 'Recommend starting at Level ' + r.startLevel : 'No level is ready yet. Close the Level 1 gaps first'}
 Competitor data advantage: ${r.competitorAdvantage}
 
 ## LEVEL-BY-LEVEL ANALYSIS
@@ -27109,7 +27410,7 @@ ${levLines}
 ${phaseLines}
 
 ## YOUR MISSION
-1. For Level ${r.startLevel} (the GO level), draft a 90-day Lighthouse charter aligned with Ch.7's pattern.
+1. ${r.startLevel ? `For Level ${r.startLevel} (the GO level), draft a 90-day Lighthouse charter aligned with Ch.7's pattern.` : 'No level has a GO. Draft a 90-day plan that closes the Level 1 gaps.'}
 2. Identify the **single biggest risk** of jumping to Level 3 prematurely. Anchor to the Zillow Offers collapse (Ch.10) or Apple Card explainability failure.
 3. Recommend the **FACTS Trust Shield** controls to install before promoting to the next level.
 4. Quantify the **Velocity Trap** risk (Ch.4): if we ship Level 2 GenAI without automated governance, what compliance-review backlog do we create?
@@ -28455,8 +28756,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.round++;
-            if (this.round >= this.scenarios.length) this.endGame();
+            this.round++; // nextRound() ends the game, so the last reaction is shown too
         },
 
         nextRound() { this.loadRound(); },
@@ -28469,10 +28769,12 @@ document.addEventListener('alpine:init', () => {
             if (di > 70 && pc > 30) {
                 this.outcome = { archetype: 'Data Champion', summary: 'You changed minds AND kept your allies. The rarest outcome in corporate life.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You proved that data literacy is about knowing when to push, when to frame as risk, and when to let precedent speak.`, color: 'green' };
                 won = true;
-            } else if (di >= 40 && di <= 70 && pc > 60) {
+            } else if (di >= 40 && di <= 70 && pc > 30) {
                 this.outcome = { archetype: 'Political Navigator', summary: 'Everyone likes you, but the data did not fully win.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You played it safe. The HiPPOs still run the show. Sometimes you have to risk comfort for truth.`, color: 'yellow' };
             } else if (di > 70 && pc <= 30) {
                 this.outcome = { archetype: 'Pyrrhic Victor', summary: 'The data won, but at what cost? Your influence is spent.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You won these battles but may not survive the next one. Sustainable advocacy requires building coalitions.`, color: 'yellow' };
+            } else if (di >= 40) {
+                this.outcome = { archetype: 'Pyrrhic Victor', summary: 'The data gained ground, but it used up your political capital.', detail: `Data Influence: ${di}, Political Capital: ${pc}. Some minds moved, but few allies are left for the next round. Sustainable advocacy requires building coalitions.`, color: 'yellow' };
             } else {
                 this.outcome = { archetype: 'The Wallflower', summary: 'Neither data nor politics moved. You were present but not impactful.', detail: `Data Influence: ${di}, Political Capital: ${pc}. The HiPPOs barely noticed you. Impact requires both courage and strategy.`, color: 'red' };
             }
@@ -28716,9 +29018,9 @@ document.addEventListener('alpine:init', () => {
             this.metrics.morale = Math.max(0, Math.min(100, this.metrics.morale + option.effects.morale));
             this.metrics.futureResilience = Math.max(0, Math.min(100, this.metrics.futureResilience + option.effects.futureResilience));
 
-            // Compound tech debt from hack fix
+            // Tech debt is counted in hours of later work, not outage minutes: it costs resilience
             if (option.techDebt) {
-                this.metrics.recoveryTime += option.techDebt;
+                this.metrics.futureResilience = Math.max(0, this.metrics.futureResilience - 10);
                 this.choiceFlags.techDebt = option.techDebt;
             }
 
@@ -29302,7 +29604,7 @@ document.addEventListener('alpine:init', () => {
         startTimer() {
             if (this.timerInterval) clearInterval(this.timerInterval);
             this.timerInterval = setInterval(() => {
-                this.timer--;
+                this.timer = Math.max(0, this.timer - 1);
                 if (this.timer <= 0) { this.stopTimer(); this.endGame(); }
             }, 1000);
         },
@@ -29363,14 +29665,11 @@ document.addEventListener('alpine:init', () => {
                     this.metrics.perfectRooms++;
                 }
 
-                // Combo bonus: fixing a dependent room right after its dependency = +3 pts
+                // Combo bonus: fixing a dependent room after its dependency = +3 pts
                 const dep = this.dependencies[this.currentRoom.key];
                 if (dep && this.fixedRooms.includes(dep)) {
-                    const depIdx = this.fixedRooms.indexOf(dep);
-                    if (depIdx === this.fixedRooms.length - 2) { // Fixed right before this one
-                        this.metrics.totalScore += 3;
-                        this.metrics.comboBonuses++;
-                    }
+                    this.metrics.totalScore += 3;
+                    this.metrics.comboBonuses++;
                 }
             }
 
@@ -29592,7 +29891,7 @@ document.addEventListener('alpine:init', () => {
         ],
 
         getCompoundVelocityBoost() {
-            // Each automation investment from turn N gives +5 velocity for all remaining turns
+            // Each automation investment from turn N gives +5 velocity on later turns that ship or document
             let boost = 0;
             for (const investTurn of this.automationInvestments) {
                 boost += 5; // Each past investment compounds
@@ -29621,11 +29920,21 @@ document.addEventListener('alpine:init', () => {
             if (this.round >= this.scenarios.length) { this.endGame(); return; }
             this.currentScenario = this.scenarios[this.round];
             this.lastAction = null;
+            // The scope change raises the bar for the rest of the game
+            if (this.currentScenario.isSurprise && !this.surpriseTriggered) {
+                this.surpriseTriggered = true;
+                this.auditorPersonality = { ...this.auditorPersonality, threshold: this.auditorPersonality.threshold + 20 };
+            }
+        },
+
+        canAfford(action) {
+            return this.metrics.budget + action.effects.budget >= 0;
         },
 
         makeChoice(actionId) {
             const scenario = this.currentScenario;
             const action = scenario.actions.find(a => a.id === actionId);
+            if (!this.canAfford(action)) return;
 
             // Compound velocity boost from past automation investments
             const compoundBoost = (actionId !== 'automate') ? this.getCompoundVelocityBoost() : 0;
@@ -29666,7 +29975,7 @@ document.addEventListener('alpine:init', () => {
 
             let won = false;
             const autoCount = this.automationInvestments.length;
-            const totalCompound = this.automationInvestments.reduce((sum, turn) => sum + (8 - turn) * 5, 0);
+            const totalCompound = this.history.reduce((sum, h) => sum + h.compoundBoost, 0);
 
             if (passedAudit && composite >= 50) {
                 this.outcome = {
@@ -29726,7 +30035,7 @@ document.addEventListener('alpine:init', () => {
                 return line;
             }).join('\n');
 
-            const totalCompound = this.automationInvestments.reduce((sum, turn) => sum + (8 - turn) * 5, 0);
+            const totalCompound = this.history.reduce((sum, h) => sum + h.compoundBoost, 0);
 
             return `ACT AS: A Technology Governance and Audit Preparation Consultant.
 
@@ -29741,7 +30050,7 @@ document.addEventListener('alpine:init', () => {
 ${historyText}
 
 ## COMPOUNDING ANALYSIS
-Each automation investment at turn N gave +5 velocity to ALL subsequent turns. Total compound benefit: +${totalCompound}.
+Each automation investment gave +5 velocity to every later turn that was not another automation. Total compound benefit: +${totalCompound}.
 
 ## YOUR MISSION
 1. **Auditor Strategy:** I faced a ${this.auditorPersonality.label}. How should strategy differ for strict vs lenient auditors?
@@ -30402,7 +30711,10 @@ document.addEventListener('alpine:init', () => {
             const outputRatioProduct = prod.totalCost > 0 ? prod.cumulativeOutput / prod.totalCost : 0;
 
             let verdict, verdictColor;
-            if (outputRatioProduct > outputRatioProject * 1.5) {
+            if (outputRatioProject >= outputRatioProduct) {
+                verdict = 'Your project team delivered more per dollar than the product team. Compare the Knowledge row to see what each side can carry into next year.';
+                verdictColor = 'green';
+            } else if (outputRatioProduct > outputRatioProject * 1.5) {
                 verdict = 'Product model crushes project model. The compounding knowledge advantage is overwhelming.';
                 verdictColor = 'red';
             } else if (outputRatioProduct > outputRatioProject * 1.2) {
@@ -30428,7 +30740,7 @@ document.addEventListener('alpine:init', () => {
             };
 
             this.gameOver = true;
-            Alpine.store('gamification').trackGameComplete(productEfficiency > projectEfficiency);
+            Alpine.store('gamification').trackGameComplete(verdictColor === 'green');
 
             window.StorageHelpers?.save('hirefire', {
                 projectChoices: proj.quarterData.map(q => q.actionId),
@@ -30462,7 +30774,7 @@ I ran a dual simulation comparing project-based staffing vs stable product teams
 ## PROJECT MODE (my choices):
 ${projChoices}
 Cost Breakdown -- Hiring: $${proj.hireCost}K, Salaries: $${proj.salaryCost}K, Ramp Waste: $${proj.rampWaste}K, Knowledge Loss Cost: $${proj.knowledgeLossCost}K
-Total Effective Cost: $${o?.comparison?.costDifference > 0 ? proj.totalCost + proj.knowledgeLossCost : proj.totalCost}K
+Total Effective Cost: $${proj.totalCost + proj.knowledgeLossCost}K
 Output/Cost Ratio: ${o?.comparison?.outputRatioProject}
 
 ## PRODUCT MODE (stable team with +15% compound knowledge):
@@ -31418,7 +31730,8 @@ document.addEventListener('alpine:init', () => {
             let trustChange = q.baseTrust;
 
             // Trust > 60: good questions reveal more (high trust bonus)
-            if (this.metrics.trust > 60 && q.quality === 'good' && q.highTrustBonus) {
+            const highTrustBonus = this.metrics.trust > 60 && q.quality === 'good' && !!q.highTrustBonus;
+            if (highTrustBonus) {
                 insightGain += 10;
                 trustChange += 3;
             }
@@ -31448,7 +31761,7 @@ document.addEventListener('alpine:init', () => {
                 revealedHidden: q.quality === 'good',
                 hiddenIssue: q.quality === 'good' ? this.currentDept.hidden : null,
                 wasBonus: q.quality === 'bonus',
-                highTrustBonus: (this.metrics.trust > 60 && q.quality === 'good' && q.highTrustBonus) ? true : false,
+                highTrustBonus,
                 compoundInsight: this.metrics.compoundInsight,
                 message: `${this.currentDept.name}: "${q.text.substring(0, 60)}..." (${q.quality}) -- Insight +${insightGain}, Trust ${trustChange >= 0 ? '+' : ''}${trustChange}`
             });
@@ -31585,12 +31898,12 @@ document.addEventListener('alpine:init', () => {
                 bookScript: '"Sarah, I\'m not trying to steal your headcount. I\'m trying to steal your headaches. Right now, your team spends 60% of their time fixing data errors from IT. If we embed them in the Squad, they can fix the code BEFORE it breaks. They still report to you for their career growth, but we give them a chance to stop the fire rather than just fight it. Let\'s try it for 90 days. If it hurts your operation, we revert."',
                 bookShift: 'Acknowledge their ownership, then reframe the change as "pain relief" rather than "loss of control."',
                 resistanceMeter: 80,
-                effectivenessMatrix: { empathize: 25, evidence: 35, incentivize: 5, involve: 30 },
+                effectivenessMatrix: { empathize: 25, evidence: 55, incentivize: 5, involve: 30 },
                 strategies: {
-                    empathize: { label: 'Empathize', response: 'Margaret pauses. Her shoulders drop. "You actually understand what\'s at stake? Most transformation people just want to move fast and break things." She uncrosses her arms for the first time.' },
-                    evidence: { label: 'Show Evidence', response: 'Margaret examines the data carefully. "These numbers... you ran this against our actual transaction patterns?" She pulls out her own spreadsheets. "Let me cross-reference with our exception rates." For the first time, she is engaging rather than defending.' },
-                    incentivize: { label: 'Incentivize', response: '"Are you trying to buy my support?" Margaret\'s eyes narrow. "I\'m not motivated by a bigger title. I\'m motivated by not watching everything I built get torn down by people who think banking is an app." You\'ve offended her.' },
-                    involve: { label: 'Involve', response: 'Margaret leans forward. "You want me to help DESIGN the new process? Not just rubber-stamp it?" Something shifts. "If I could ensure the edge cases are handled, if my team\'s knowledge is captured, not discarded..." She looks interested.' }
+                    empathize: { label: 'Empathize', response: 'Sarah pauses. Her shoulders drop. "You actually understand what\'s at stake? Most transformation people just want to move fast and break things." She uncrosses her arms for the first time.' },
+                    evidence: { label: 'Show Evidence', response: 'Sarah examines the data carefully. "These numbers... you ran this against our actual transaction patterns?" She pulls out her own spreadsheets. "Let me cross-reference with our exception rates." For the first time, she is engaging rather than defending.' },
+                    incentivize: { label: 'Incentivize', response: '"Are you trying to buy my support?" Sarah\'s eyes narrow. "I\'m not motivated by a bigger title. I\'m motivated by not watching everything I built get torn down by people who think banking is an app." You\'ve offended her.' },
+                    involve: { label: 'Involve', response: 'Sarah leans forward. "You want me to help DESIGN the new process? Not just rubber-stamp it?" Something shifts. "If I could ensure the edge cases are handled, if my team\'s knowledge is captured, not discarded..." She looks interested.' }
                 },
                 bestStrategy: 'evidence', worstStrategy: 'incentivize',
                 coaching: 'The Defender fears losing what they built. Evidence works because it respects their analytical rigor. Involvement works because it preserves their agency. Incentivizing backfires because their resistance is about meaning, not money.'
@@ -31605,7 +31918,7 @@ document.addEventListener('alpine:init', () => {
                 bookScript: '"You are right. It DID fail in 2015. And it failed in 2018. I\'ve read the post-mortems. The reason it failed then was that we tried a \'Big Bang\' without changing the governance. That\'s why this time, we are starting with just one Lighthouse team, and we aren\'t scaling it until we prove it works. I need your institutional memory to tell me: what was the SPECIFIC landmine that killed the 2015 project, so I don\'t step on it today?"',
                 bookShift: 'Validate their experience. Convert their cynicism into "Strategic Foresight" by asking them to name the landmine.',
                 resistanceMeter: 80,
-                effectivenessMatrix: { empathize: 40, evidence: 10, incentivize: 15, involve: 15 },
+                effectivenessMatrix: { empathize: 55, evidence: 10, incentivize: 15, involve: 15 },
                 strategies: {
                     empathize: { label: 'Empathize', response: 'Dave looks surprised. "You actually looked at what happened before? Most new leaders pretend history started when they arrived." He pulls out a drawer. "I keep notes on every failed initiative. Nobody\'s ever asked to see them before." His cynicism cracks.' },
                     evidence: { label: 'Show Evidence', response: '"Data? Sure." Dave shrugs. "Project Phoenix had great data too. Beautiful dashboards. Right up until the plug was pulled." He is not anti-data -- he has seen data weaponized to justify things that never materialize.' },
@@ -31625,12 +31938,12 @@ document.addEventListener('alpine:init', () => {
                 bookScript: '"David, I know your job is to keep us out of the newspaper, and you\'ve done that successfully for 20 years. I am not asking you to lower the standards. I am asking you to help me MODERNIZE the shield. If we stay on the mainframe, we can\'t patch security flaws fast enough. If we move to the cloud, we can patch automatically. I need YOUR expertise to define the security rules for that environment. Will you help me build the guardrails?"',
                 bookShift: 'Move them from "Blocker" to "Co-Designer." You are not asking them to lower standards — you are asking them to design the new shield.',
                 resistanceMeter: 80,
-                effectivenessMatrix: { empathize: 10, evidence: 20, incentivize: 40, involve: 20 },
+                effectivenessMatrix: { empathize: 10, evidence: 20, incentivize: 55, involve: 20 },
                 strategies: {
-                    empathize: { label: 'Empathize', response: '"I appreciate the understanding, but this isn\'t about feelings. It\'s about governance." Robert deflects emotional approaches by retreating into process. Empathy does not register because he sees his behavior as purely rational.' },
-                    evidence: { label: 'Show Evidence', response: 'Robert examines your data. "The eight-week bottleneck is real. But your proposed solution doesn\'t address..." He launches into a technical critique. At least he is engaging with substance, but data alone will not make him relinquish control.' },
-                    incentivize: { label: 'Incentivize', response: 'Robert\'s expression changes. "A Chief Data Officer role reporting to the CEO? With a seat on the steering committee? And the data team budget separate from IT?" He puts down his phone. You found his currency.' },
-                    involve: { label: 'Involve', response: '"An advisory role? Advisory roles have no teeth." Robert is cautious. "I\'ve seen advisory boards become suggestion boxes nobody reads." He wants guaranteed influence, not just a seat.' }
+                    empathize: { label: 'Empathize', response: '"I appreciate the understanding, but this isn\'t about feelings. It\'s about governance." David deflects emotional approaches by retreating into process. Empathy does not register because he sees his behavior as purely rational.' },
+                    evidence: { label: 'Show Evidence', response: 'David examines your data. "The eight-week bottleneck is real. But your proposed solution doesn\'t address..." He launches into a technical critique. At least he is engaging with substance, but data alone will not make him relinquish control.' },
+                    incentivize: { label: 'Incentivize', response: 'David\'s expression changes. "A Chief Data Officer role reporting to the CEO? With a seat on the steering committee? And the data team budget separate from IT?" He puts down his phone. You found his currency.' },
+                    involve: { label: 'Involve', response: '"An advisory role? Advisory roles have no teeth." David is cautious. "I\'ve seen advisory boards become suggestion boxes nobody reads." He wants guaranteed influence, not just a seat.' }
                 },
                 bestStrategy: 'incentivize', worstStrategy: 'empathize',
                 coaching: 'The Gatekeeper\'s resistance is about power, not process. Empathy bounces off because they frame everything as rational governance. Incentivizing works because it offers a bigger role in the new world. Their cooperation is transactional -- find the right currency.'
@@ -31741,7 +32054,7 @@ document.addEventListener('alpine:init', () => {
             const worstChoices = this.history.filter(h => h.wasWorst).length;
 
             let archetype;
-            if (bestChoices >= 3) archetype = 'Change Whisperer';
+            if (won && bestChoices >= 3) archetype = 'Change Whisperer';
             else if (this.metrics.roundsWon === 3) archetype = 'Persistent Negotiator';
             else if (won) archetype = 'Adaptive Strategist';
             else if (worstChoices >= 2) archetype = 'Tone Deaf';
@@ -31800,9 +32113,9 @@ document.addEventListener('alpine:init', () => {
 ${roundDetails}
 
 ## EFFECTIVENESS MATRIX:
-Defender: Empathize(25), Evidence(35), Incentivize(5), Involve(30)
-Veteran: Empathize(40), Evidence(10), Incentivize(15), Involve(15)
-Gatekeeper: Empathize(10), Evidence(20), Incentivize(40), Involve(20)
+Defender: Empathize(25), Evidence(55), Incentivize(5), Involve(30)
+Veteran: Empathize(55), Evidence(10), Incentivize(15), Involve(15)
+Gatekeeper: Empathize(10), Evidence(20), Incentivize(55), Involve(20)
 
 ## COACHING INSIGHTS:
 ${coachingInsights}
@@ -32128,6 +32441,7 @@ document.addEventListener('alpine:init', () => {
             else if (earlyEnd === 'morale') ending = 'Quick Exit';
             else if (earlyEnd === 'tech') ending = 'Technical Collapse';
             else if (p >= 60 && t >= 60 && m >= 60) ending = 'Transformation Hero';
+            else if (t < 30) ending = 'Technical Collapse';
             else if (p >= 50 && t < 40) ending = 'Slow Burn';
             else if (p < 30) ending = 'Political Casualty';
             else if (m < 30) ending = 'Quick Exit';
@@ -32822,7 +33136,7 @@ document.addEventListener('alpine:init', () => {
         // Phase 1.1 — Instant Loan MVP Simulator (Ch.9 Meridian case study)
         // 12-turn (1 turn = 1 week of a 90-day Lighthouse) build of an instant
         // SME loan product. Each week the player picks ONE action. Hidden state
-        // accumulates and one of 4 endings fires at week 12.
+        // accumulates and one of 5 endings fires by week 12.
         active: false,
         gameOver: false,
         week: 0,
@@ -32850,7 +33164,7 @@ document.addEventListener('alpine:init', () => {
                 id: 'ship', label: 'Ship a feature',
                 desc: 'Push code to staging. Increases build progress and customer satisfaction. Costs UAT pass-rate if you skip tests.',
                 icon: 'fa-rocket', color: 'text-green-400',
-                fx: s => ({ buildProgress: 8, customerSat: 4, uatPassRate: -6, regulatorScrutiny: 2 })
+                fx: s => ({ buildProgress: 8, customerSat: 5, uatPassRate: -4, regulatorScrutiny: 2 })
             },
             {
                 id: 'tighten', label: 'Tighten policy',
@@ -32862,7 +33176,7 @@ document.addEventListener('alpine:init', () => {
                 id: 'loosen', label: 'Loosen policy',
                 desc: 'Lower thresholds to grow approvals. Higher default rate; more customer love.',
                 icon: 'fa-door-open', color: 'text-amber-400',
-                fx: s => ({ policyTightness: -10, modelDefaultRate: 1.0, customerSat: 5, regulatorScrutiny: 4 })
+                fx: s => ({ policyTightness: -10, modelDefaultRate: 1.0, customerSat: 5, regulatorScrutiny: 8 })
             },
             {
                 id: 'uat', label: 'Run UAT cycle',
@@ -33016,7 +33330,7 @@ document.addEventListener('alpine:init', () => {
                     desc: 'Defaults piled up. The losses are above the risk-appetite. The CRO has revoked the policy and the press has the story.',
                     archetype: 'Bankruptcy'
                 };
-            } else if (overall >= 70 && s.modelDefaultRate <= 5 && s.regulatorScrutiny < 60 && s.customerSat >= 60) {
+            } else if (overall >= 55 && s.modelDefaultRate <= 5 && s.regulatorScrutiny < 60 && s.customerSat >= 60) {
                 endingKey = 'tikkie';
                 ending = {
                     label: 'TIKKIE-CLASS WIN',
@@ -33274,14 +33588,23 @@ document.addEventListener('alpine:init', () => {
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('andoncord', { archetype: archetype.name, careerTrajectory: m.careerTrajectory }, 10);
             }
+            Alpine.store('gamification')?.trackGameComplete?.(archetype.color === 'text-green-400');
         },
 
         classifyArchetype(m) {
             const career = m.careerTrajectory;
             const risk = m.bankRisk;
-            const debt = m.culturalDebt;
+            const silences = this.log.filter(l => l.choice.startsWith('STAY SILENT')).length;
 
-            if (career >= 65 && risk <= 30) {
+            // Silence raises the career score, so mostly silent games are judged first.
+            if (silences >= 4 && risk > 50) {
+                return {
+                    name: 'WATERMELON CARRIER',
+                    color: 'text-red-400',
+                    narrative: 'You stayed silent. The bank\'s risk is now critical and bottled up. The first time it explodes in public, the post-mortem will reveal everyone knew. Your career is intact for now — but the green-light lie is now your story.',
+                    insights: ['"Everyone knew" is the most damning post-mortem finding', 'Cultural Debt compounds quarterly until something explodes', 'You will be asked under oath what you knew and when. Practice the answer.']
+                };
+            } else if (career >= 65 && risk <= 30) {
                 return {
                     name: 'MARK FIELDS — Clapped At',
                     color: 'text-green-400',
@@ -33295,26 +33618,19 @@ document.addEventListener('alpine:init', () => {
                     narrative: 'You picked your battles wisely. Some shields used, some risks accepted. You\'re still in the game and trusted, but the org\'s Cultural Debt is unchanged.',
                     insights: ['Selective courage is sustainable but not transformative', 'Cultural Debt only falls when patterns change', 'You were neither Maria nor Mark — you were "competent and quiet"']
                 };
-            } else if (career >= 30 && risk >= 50) {
+            } else if (risk >= 50) {
                 return {
                     name: 'COMPROMISED',
                     color: 'text-yellow-400',
                     narrative: 'You stayed silent on the big risks and they accumulated. Your career trajectory is fine — for now. But you carry hidden risk like a debt that compounds.',
                     insights: ['The bank\'s risk is your risk — even if you didn\'t cause it', 'Silence doesn\'t feel like a choice but it is the loudest choice', 'Volkswagen Dieselgate started with engineers who said nothing']
                 };
-            } else if (career < 50 && risk <= 40) {
+            } else {
                 return {
                     name: 'MARIA — Sidelined',
                     color: 'text-orange-400',
                     narrative: 'You raised real issues. The org wasn\'t ready to hear them. You may have saved the bank from real risk, but you paid the price personally. Like Maria in the book opening — labelled "negative".',
                     insights: ['Psychological Safety isn\'t binary — some orgs are unsafe at any speed', 'Document everything; you may need it for the post-mortem', 'Your next move: find an org with Mulally-style leadership, not stay and break against the wall']
-                };
-            } else {
-                return {
-                    name: 'WATERMELON CARRIER',
-                    color: 'text-red-400',
-                    narrative: 'You stayed silent. The bank\'s risk is now critical and bottled up. The first time it explodes in public, the post-mortem will reveal everyone knew. Your career is intact for now — but the green-light lie is now your story.',
-                    insights: ['"Everyone knew" is the most damning post-mortem finding', 'Cultural Debt compounds quarterly until something explodes', 'You will be asked under oath what you knew and when. Practice the answer.']
                 };
             }
         },
@@ -33397,7 +33713,12 @@ document.addEventListener('alpine:init', () => {
             if (!this.rules.length) { _toast('Add at least one rule.', 'warning'); return; }
             Alpine.store('gamification').trackToolUse('aria', 'sims');
             this.simulating = true;
-            setTimeout(() => { this.runSim(); this.simulating = false; this.gameOver = true; }, 800);
+            setTimeout(() => {
+                this.runSim();
+                this.simulating = false;
+                this.gameOver = true;
+                Alpine.store('gamification')?.trackGameComplete?.(this.outcome.verdictColor === 'text-green-400');
+            }, 800);
         },
 
         runSim() {
@@ -33592,9 +33913,9 @@ document.addEventListener('alpine:init', () => {
             null,
             { num: 1, title: 'Days 1–30: AUDIT (Listen & Diagnose)', desc: 'Map the territory before you draw lines.',
               actions: [
-                { key: 'gembaWalkCount', label: 'Gemba Walk #1 (sit with Customer Service)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
-                { key: 'gembaWalkCount', label: 'Gemba Walk #2 (sit with Developer)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
-                { key: 'gembaWalkCount', label: 'Gemba Walk #3 (visit Excel Factory)', effects: { credibility: 5, signalQuality: 12 }, increment: true },
+                { key: 'gembaService', label: 'Gemba Walk #1 (sit with Customer Service)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
+                { key: 'gembaDeveloper', label: 'Gemba Walk #2 (sit with Developer)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
+                { key: 'gembaExcel', label: 'Gemba Walk #3 (visit Excel Factory)', effects: { credibility: 5, signalQuality: 12 }, increment: true },
                 { key: 'reverseMentorFound', label: 'Find Reverse Mentor (junior data scientist)', effects: { signalQuality: 12, politicalCapital: -3 } },
                 { key: 'greenLightAuditDone', label: 'Green Light Audit — pull 3 status reports, call the Tech Lead', effects: { credibility: 10, signalQuality: 15 } },
                 { key: 'clayLayerMapped', label: 'Map the Clay Layer (Gatekeepers vs Enablers)', effects: { politicalCapital: 8, signalQuality: 10 } }
@@ -33627,14 +33948,13 @@ document.addEventListener('alpine:init', () => {
         get currentPhaseDef() { return this.phaseDefs[this.phase]; },
 
         canTakeAction(action) {
-            if (action.increment) return this.rituals[action.key] < 3;
-            return !this.rituals[action.key];
+            return !this.rituals[action.key]; // each step is taken once, each walk included
         },
 
         takeAction(action) {
             if (!this.canTakeAction(action)) return;
-            if (action.increment) this.rituals[action.key]++;
-            else this.rituals[action.key] = true;
+            this.rituals[action.key] = true;
+            if (action.increment) this.rituals.gembaWalkCount++;
             Object.keys(action.effects || {}).forEach(k => {
                 this.metrics[k] = Math.max(0, Math.min(100, this.metrics[k] + action.effects[k]));
             });
@@ -33662,7 +33982,8 @@ document.addEventListener('alpine:init', () => {
                 verdict = 'CREDIBLE — STILL BUILDING';
                 verdictColor = 'text-yellow-400';
                 verdictDetail = 'Solid first 90 days, but you skipped a ritual. Read Ch.8 again on which step you under-invested in.';
-            } else if (totalScore >= 35) {
+            } else if (r.gembaWalkCount || r.reverseMentorFound || r.greenLightAuditDone || r.clayLayerMapped ||
+                r.demoDayHeld || r.zombieKilled || r.bubbleNegotiated) {
                 verdict = 'STUCK IN AUDIT MODE';
                 verdictColor = 'text-orange-400';
                 verdictDetail = 'You over-listened and under-shipped. The "State of the Nation" memo is not enough — the org needs working software by Day 90.';
@@ -33674,6 +33995,7 @@ document.addEventListener('alpine:init', () => {
 
             this.outcome = { metrics: { ...m }, rituals: { ...r }, totalScore, ritualsHit, verdict, verdictColor, verdictDetail };
             if (window.StorageHelpers) window.StorageHelpers.save('bilingual90day', { totalScore, verdict }, 10);
+            Alpine.store('gamification')?.trackGameComplete?.(verdictColor === 'text-green-400');
         },
 
         reset() { this.active = false; this.gameOver = false; this.outcome = null; this.phase = 0; },
@@ -33913,7 +34235,10 @@ document.addEventListener('alpine:init', () => {
                 if (this.demoTimer <= 0) {
                     clearInterval(this.demoTimerHandle);
                     this.demoTimerHandle = null;
-                    this.endGame();
+                    // Whatever is in the box when time runs out is the answer
+                    const typed = this.$refs?.demoAnswer?.value;
+                    if (typed?.trim()) this.submitDemoAnswer(typed);
+                    if (!this.gameOver) this.endGame();
                 }
             }, 1000);
         },
@@ -33933,7 +34258,7 @@ document.addEventListener('alpine:init', () => {
             if (!q) return;
             const lower = (text || '').toLowerCase();
             const hits = q.good.filter(g => lower.includes(g)).length;
-            const score = Math.min(100, Math.round((hits / q.good.length) * 100 + 30));
+            const score = lower.trim() ? Math.min(100, Math.round((hits / q.good.length) * 100 + 30)) : 0;
             this.demoAnswers.push({ q: q.q, asker: q.label, answer: text, score, hits });
             this.demoQuestionIdx++;
             if (this.demoQuestionIdx >= this.demoQuestions.length) {
@@ -33944,6 +34269,7 @@ document.addEventListener('alpine:init', () => {
 
         endGame() {
             if (this.demoTimerHandle) { clearInterval(this.demoTimerHandle); this.demoTimerHandle = null; }
+            if (this.$refs?.demoAnswer) this.$refs.demoAnswer.value = '';
             this.inDemo = false;
             this.gameOver = true;
 
@@ -33951,7 +34277,10 @@ document.addEventListener('alpine:init', () => {
             const flags = this.stateFlags;
             const flagBonus = Object.values(flags).filter(Boolean).length * 5;
             const demoBonus = this.demoAnswers.reduce((s, a) => s + a.score, 0) / Math.max(1, this.demoAnswers.length || 1);
-            const timeBonus = this.demoTimer > 0 ? Math.round(this.demoTimer / 220 * 20) : 0;
+            // A blank is not an answer: it earns no time bonus and no top verdict
+            const answeredAll = this.demoAnswers.filter(a => a.answer?.trim()).length === this.demoQuestions.length;
+            const conceptHits = this.demoAnswers.reduce((s, a) => s + a.hits, 0);
+            const timeBonus = answeredAll && this.demoTimer > 0 ? Math.round(this.demoTimer / 220 * 20) : 0;
 
             const finalScore = Math.round(
                 (m.scope * 0.15) +
@@ -33965,14 +34294,16 @@ document.addEventListener('alpine:init', () => {
             );
 
             let verdict, verdictColor, verdictDetail;
-            if (finalScore >= 75 && flags.demoReady && this.demoAnswers.length === this.demoQuestions.length) {
+            if (finalScore >= 75 && flags.demoReady && answeredAll && conceptHits > 0) {
                 verdict = 'TIKKIE MOMENT';
                 verdictColor = 'text-green-400';
                 verdictDetail = 'You shipped a Lighthouse that became a beacon. Chairman asks "How fast can we do this for Mortgages?" — exactly the Ch.9 outcome.';
             } else if (finalScore >= 55) {
                 verdict = 'WORKING DEMO, MIXED OUTCOME';
                 verdictColor = 'text-yellow-400';
-                verdictDetail = 'Software shipped, board interested, but you spent too many shields or accumulated tech debt. Reset and try again with tighter anti-scope.';
+                verdictDetail = answeredAll && conceptHits > 0
+                    ? 'Software shipped, board interested, but you spent too many shields or accumulated tech debt. Reset and try again with tighter anti-scope.'
+                    : 'Software shipped, but the board did not get a real answer to every question. Try again and answer all three.';
             } else if (finalScore >= 35) {
                 verdict = 'STRUGGLED HOME';
                 verdictColor = 'text-orange-400';
@@ -33998,6 +34329,7 @@ document.addEventListener('alpine:init', () => {
             if (window.StorageHelpers) {
                 window.StorageHelpers.save('lighthouseconsole', { finalScore, verdict }, 10);
             }
+            Alpine.store('gamification')?.trackGameComplete?.(verdict === 'TIKKIE MOMENT');
         },
 
         reset() {
@@ -34525,7 +34857,7 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
 
         if (benchmarks && benchmarks.length) {
             datasets.push({
-                label: (opts && opts.benchmarkLabel) || 'Industry Avg',
+                label: (opts && opts.benchmarkLabel) || 'Target',
                 data: benchmarks,
                 backgroundColor: 'rgba(179, 133, 72, 0.08)',
                 borderColor: CHART_COLORS.accent2,
@@ -34581,6 +34913,17 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
         return true;
     }
 
+    // A second scale on the right, for a series measured in another unit
+    function _rightAxis(y1) {
+        return {
+            position: 'right',
+            beginAtZero: true,
+            title: { display: !!(y1.title && y1.title.text), text: y1.title && y1.title.text, color: chartLabelColor, font: BASE_FONT },
+            ticks: { color: chartLabelColor, font: { size: 10 } },
+            grid: { drawOnChartArea: false },
+        };
+    }
+
     function renderBarChart(canvasId, labels, datasets, existing, opts) {
         existing = destroyIfExists(existing);
         const ctx = document.getElementById(canvasId);
@@ -34601,6 +34944,7 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
                 borderColor: 'transparent',
                 borderRadius: 4,
                 barPercentage: 0.7,
+                ...(opts && opts.y1 && ds.yAxisID ? { yAxisID: ds.yAxisID } : {}),
             };
         });
 
@@ -34625,9 +34969,11 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
                     y: {
                         stacked: !!stacked,
                         max: (opts && opts.yMax) || undefined,
-                        ticks: { color: chartLabelColor, font: { size: 10 } },
+                        // Each bar of a horizontal chart keeps its name, however many there are
+                        ticks: { color: chartLabelColor, font: { size: 10 }, ...(horizontal ? { autoSkip: false } : {}) },
                         grid: { color: chartGridColor },
                     },
+                    ...(opts && opts.y1 ? { y1: _rightAxis(opts.y1) } : {}),
                 },
             },
         });
@@ -34639,7 +34985,7 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
      * @param {string[]} labels
      * @param {Array<{label, data, color, dashed}>} datasets
      * @param {Chart|null} existing
-     * @param {object} opts - { yMin, yMax, fill }
+     * @param {object} opts - { yMin, yMax, y1, fill }
      * @returns {Chart}
      */
     function renderLineChart(canvasId, labels, datasets, existing, opts) {
@@ -34661,6 +35007,7 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
                 pointRadius: 3,
                 pointBackgroundColor: ds.color || colors[i % colors.length],
                 fill: !!(opts && opts.fill),
+                ...(opts && opts.y1 && ds.yAxisID ? { yAxisID: ds.yAxisID } : {}),
             };
         });
 
@@ -34677,11 +35024,13 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
                 scales: {
                     x: { ticks: { color: chartLabelColor, font: { size: 10 } }, grid: { color: chartGridColor } },
                     y: {
+                        beginAtZero: !!(opts && opts.y1),
                         min: (opts && opts.yMin) || undefined,
                         max: (opts && opts.yMax) || undefined,
                         ticks: { color: chartLabelColor, font: { size: 10 } },
                         grid: { color: chartGridColor },
                     },
+                    ...(opts && opts.y1 ? { y1: _rightAxis(opts.y1) } : {}),
                 },
             },
         });
@@ -34711,9 +35060,11 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
         const id = _resolveId(canvasOrId);
         const labels = (data && data.labels) || [];
         const ds = ((data && data.datasets) || []).map(function (d) {
-            return { label: d.label, data: d.data, color: d.backgroundColor || d.borderColor || d.color };
+            return { label: d.label, data: d.data, color: d.backgroundColor || d.borderColor || d.color, yAxisID: d.yAxisID };
         });
-        const opts = {};
+        const scales = (data && data.options && data.options.scales) || {};
+        const opts = scales.y1 ? { y1: scales.y1 } : {};
+        if ((scales.x && scales.x.stacked) || (scales.y && scales.y.stacked)) opts.stacked = true;
         if (title) opts.title = title;
         return renderBarChart(id, labels, ds, null, opts);
     }
@@ -35027,8 +35378,34 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
         }
     };
 
+    // ─────────────────────────────────────────────────────────────
+    // browserSecret — visitors have no account. A random secret kept in this
+    // browser proves that a guestbook message or a team score is theirs. No
+    // visitor can read it back from the database. Where storage is blocked it
+    // lasts until the page closes.
+    // ─────────────────────────────────────────────────────────────
+    var secrets = {};
+    var browserSecret = {
+        get: function (key) {
+            var secret = safeStorage.get(key) || secrets[key];
+            if (!/^[0-9a-f]{32}$/.test(secret || '')) {
+                secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+                    return byte.toString(16).padStart(2, '0');
+                }).join('');
+                safeStorage.set(key, secret);
+            }
+            secrets[key] = secret;
+            return secret;
+        },
+        forget: function (key) {
+            delete secrets[key];
+            safeStorage.remove(key);
+        }
+    };
+
     // Expose globally
     window.safeStorage = safeStorage;
+    window.browserSecret = browserSecret;
     // Handle denied site storage separately from a full storage quota.
     try { window.localStorage.getItem('bilingual_theme'); }
     catch (error) {
@@ -35120,10 +35497,14 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
 
         const lower = trimmed.toLowerCase();
 
+        // Whole words only, or "Android" would count as ROI. A plural still counts.
+        const escaped = v => v.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const has = v => new RegExp('(^|[^a-z0-9])' + escaped(v) + 's?(?![a-z0-9])').test(lower);
+
         // Vocab hits — how many archetype-specific terms appear in original
-        const hits = arch.vocab.filter(v => lower.includes(v.toLowerCase()));
+        const hits = arch.vocab.filter(has);
         const hitRatio = hits.length / arch.vocab.length;
-        const misses = arch.vocab.filter(v => !lower.includes(v.toLowerCase())).slice(0, 3);
+        const misses = arch.vocab.filter(v => !has(v)).slice(0, 3);
 
         // Dialect framing — append a per-archetype "frame" sentence
         const framing = {
@@ -35135,7 +35516,8 @@ TONE: Coaching, hard-truth, no spin. I want the unvarnished review Sarah would g
 
         const fidelity = Math.round(40 + hitRatio * 60);
         const fearKeywords = arch.fears.toLowerCase().split(/[,\s]+/).filter(w => w.length > 3);
-        const threatHits = fearKeywords.filter(f => lower.includes(f)).length;
+        // A fear counts from the start of a word: "regulatory" is one, "defines" is not a fine.
+        const threatHits = fearKeywords.filter(f => new RegExp('(^|[^a-z0-9])' + escaped(f)).test(lower)).length;
         const threatCoverage = Math.min(100, Math.round((threatHits / Math.max(1, fearKeywords.length)) * 100 + 30));
         const winProb = Math.round((fidelity * 0.55) + (threatCoverage * 0.45));
 
@@ -35271,7 +35653,9 @@ document.addEventListener('alpine:init', () => {
         isLive: false,
         interval: null,
         selectedProduct: null,
-        activeIncident: null, // Stores current failure data
+        // Each product keeps its own failure data. The panel and the report show the selected product.
+        get activeIncident() { return this.selectedProduct?.incident || null; },
+        set activeIncident(incident) { if (this.selectedProduct) this.selectedProduct.incident = incident; },
         
         // The Data Asset Portfolio
         products: [
@@ -35321,11 +35705,11 @@ document.addEventListener('alpine:init', () => {
                     // Tiny variations to look alive
                     p.slo.freshness = Math.min(100, Math.max(98, p.slo.freshness + (Math.random() - 0.5)));
                     p.slo.accuracy = Math.min(100, Math.max(99, p.slo.accuracy + (Math.random() - 0.5)));
-                } else if (p.status === 'critical' && this.activeIncident) {
-                    if (this.activeIncident.type === 'schema') p.slo.accuracy = Math.max(0, p.slo.accuracy - 5);
-                    if (this.activeIncident.type === 'latency') p.slo.freshness = Math.max(0, p.slo.freshness - 8);
+                } else if (p.status === 'critical' && p.incident) {
+                    if (p.incident.type === 'schema') p.slo.accuracy = Math.max(0, p.slo.accuracy - 5);
+                    if (p.incident.type === 'latency') p.slo.freshness = Math.max(0, p.slo.freshness - 8);
                     
-                    this.activeIncident.totalCost += p.costPerMinute / 60; // Add cost per second
+                    p.incident.totalCost += p.costPerMinute / 60; // Add cost per second
                 }
             });
         },
@@ -35333,12 +35717,14 @@ document.addEventListener('alpine:init', () => {
         injectFailure(type) {
             if (!this.isLive) this.toggleSim();
             
-            // Target a random product
-            const target = this.products[Math.floor(Math.random() * this.products.length)];
+            // Target a random product that still works
+            const healthy = this.products.filter(p => p.status === 'healthy');
+            if (!healthy.length) return _toast('Every product is already down. Deploy a hotfix first.', 'info');
+            const target = healthy[Math.floor(Math.random() * healthy.length)];
             target.status = 'critical';
             this.selectedProduct = target;
 
-            this.activeIncident = {
+            target.incident = {
                 product: target.name,
                 owner: target.owner,
                 type: type, // 'schema' or 'latency'
@@ -35431,7 +35817,13 @@ Don't worry about the paperwork yet; you can submit a refund claim within 90 day
 
             // 1. NUMERICAL INTEGRITY CHECK (The most common banking hallucination)
             // Extract numbers (money, percentages, days)
-            const extractNums = (text) => (text || '').match(/\d+(\.\d+)?/g) || [];
+            // Compare amounts, not spellings: 50,000 and 50000 and ٥٠٬٠٠٠ are the same number.
+            const extractNums = (text) => ((text || '')
+                .replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x660)
+                .replace(/٬/g, ',').replace(/٫/g, '.')
+                .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+                .match(/\d+(\.\d+)?/g) || [])
+                .map(n => n.replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
             const sourceNums = extractNums(source);
             const targetNums = extractNums(target);
 
@@ -35456,13 +35848,13 @@ Don't worry about the paperwork yet; you can submit a refund claim within 90 day
 
             // 3. JACCARD SIMILARITY INDEX (Semantic Drift)
             // Measures overlap of unique words. If intersection is low, AI is rambling.
-            const tokenize = (text) => new Set(text.split(/\W+/).filter(w => w.length > 3)); // Filter small words
+            const tokenize = (text) => new Set(text.split(/[^\p{L}\p{M}\p{N}_]+/u).filter(w => w.length > 3)); // Filter small words
             const setA = tokenize(source);
             const setB = tokenize(target);
             
             const intersection = new Set([...setA].filter(x => setB.has(x)));
             const union = new Set([...setA, ...setB]);
-            const jaccardIndex = union.size === 0 ? 0 : intersection.size / union.size; // 0 to 1
+            const jaccardIndex = union.size === 0 ? 1 : intersection.size / union.size; // 0 to 1
 
             if (jaccardIndex < 0.2) {
                 trustScore -= 15;
@@ -36113,6 +36505,8 @@ document.addEventListener('alpine:init', () => {
         }
         return { width, wrap, draw };
     }
+    // The 90-day playbook in app.js prints team names the same way.
+    window.PdfText = Object.freeze({ needsShaping, shapedText });
 
     // ──────────────────────────────────────────────────────
     //  ALPINE STORE: academy
@@ -36710,7 +37104,7 @@ document.addEventListener('alpine:init', () => {
             this.quizScores = scores;
             this.renderAnalyticsCharts();
             this.logActivity('quiz_complete');
-            try { Alpine.store('gamification')?.trackAction?.('Quiz completed'); } catch {}
+            try { Alpine.store('gamification')?.trackQuizComplete?.(pct); } catch {}
         },
 
         closeQuiz() {
@@ -37282,7 +37676,9 @@ document.addEventListener('alpine:init', () => {
         { id: 'comeback',         name: 'Comeback Kid',      desc: 'Return after 7+ days away',                icon: 'fa-arrow-rotate-left', xp: 75, trigger: 'comeback', check: s => s.comebackTriggered },
     ];
 
-    const todayStr = () => new Date().toISOString().split('T')[0];
+    // The visitor's own calendar day. The UTC day changes in the middle of an evening or a night.
+    const dayKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const todayStr = () => dayKey(new Date());
     const practiceName = id => Object.hasOwn(window.TAB_LABELS || {}, id) ? window.TAB_LABELS[id] : 'this tool';
 
     // An action's feedback belongs to its current surface, independently of
@@ -37464,6 +37860,8 @@ document.addEventListener('alpine:init', () => {
                     this.streak++;
                     this.bestStreak = Math.max(this.bestStreak,this.streak);
                     if ([7,14,30].includes(this.streak)) this._checkAchievements('streak');
+                } else if (gap < 0) {
+                    // Saved under the UTC day by an earlier version, or before a flight west. Keep the streak.
                 } else if (gap >= 7) {
                     this.streak = 1;
                     if (!this.comebackTriggered) {
@@ -37480,10 +37878,12 @@ document.addEventListener('alpine:init', () => {
             }
             if (this.streak > this.bestStreak) this.bestStreak = this.streak;
             this.lastActiveDate = today;
+            this._save(); // A visit counts even when nothing else is recorded.
         },
 
         trackAction(actionType, ctx) {
             if (!this._initialized) this.init();
+            this._updateStreak(); // The page may have stayed open past midnight.
             ctx = ctx || {};
             const now = Date.now();
 
@@ -37562,6 +37962,8 @@ document.addEventListener('alpine:init', () => {
             this._checkAchievements(actionType,ctx.toolId);
             if (amount && this.session?.xpEarned >= 500) this._checkAchievements('xp-award');
 
+            const today = todayStr();
+            this.heatmap[today] = (this.heatmap[today] || 0) + 1;
             this.dirty = true;
             this._save();
         },
@@ -37745,7 +38147,7 @@ document.addEventListener('alpine:init', () => {
             for (let i = 89; i >= 0; i--) {
                 const d = new Date(now);
                 d.setDate(d.getDate() - i);
-                const key = d.toISOString().split('T')[0];
+                const key = dayKey(d);
                 days.push({ date: key, count: this.heatmap[key] || 0, day: d.getDay(), label: d.toLocaleDateString('en', { month: 'short', day: 'numeric' }) });
             }
             return days;
@@ -37830,7 +38232,7 @@ document.addEventListener('alpine:init', () => {
                 this.chartInstance = window.ChartHelpers.mount(canvas, {
                     type: 'radar',
                     data: {
-                        labels: isMobile ? ['Strategic','Technical','Battle','Knowledge'] : ['Strategic Vision','Technical Mastery','Battle Readiness','Knowledge Capital'],
+                        labels: isMobile ? ['Strategic','Technical','Battle','Knowledge'] : [['Strategic','Vision'],['Technical','Mastery'],['Battle','Readiness'],['Knowledge','Capital']],
                         datasets: [{
                             label: 'Competency',
                             data: [s.strategic, s.technical, s.battle, s.knowledge],
@@ -39644,8 +40046,10 @@ document.addEventListener('alpine:init', () => {
 
     function detectDevice() {
         const ua = navigator.userAgent;
-        if (/Mobi|Android/i.test(ua)) return 'mobile';
-        if (/Tablet|iPad/i.test(ua)) return 'tablet';
+        // Current iPads call themselves Macintosh. Android tablets leave out "Mobile".
+        if (/Tablet|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+            (/Android/i.test(ua) && !/Mobi/i.test(ua))) return 'tablet';
+        if (/Mobi/i.test(ua)) return 'mobile';
         return 'desktop';
     }
 
@@ -39676,6 +40080,7 @@ document.addEventListener('alpine:init', () => {
         myStatus: 'online',
         onlineUsers: [],
         activityFeed: [],
+        loadFailed: false,
         liveStats: { online_count: 0, idle_count: 0, busy_count: 0, daily_unique: 0, most_popular_tool: null, avg_focus_mins: 0 },
 
         showPanel: false,
@@ -39697,6 +40102,8 @@ document.addEventListener('alpine:init', () => {
         _actionsCount: 0,
         _currentTool: null,
         _currentGroup: 'radar',
+        _choseIdle: false,
+        _left: false,
 
         STATUS_META,
         TOOL_LABELS,
@@ -39735,6 +40142,7 @@ document.addEventListener('alpine:init', () => {
         async _upsertSession(status) {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
+            this._left = false;
 
             const gam = Alpine.store('gamification');
             const payload = {
@@ -39771,16 +40179,33 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        async _goOffline() {
-            if (!this.sessionId) return;
-            const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
-            try {
-                await sb.from('presence_sessions')
-                    .update({ status: 'offline', last_heartbeat: new Date().toISOString() })
-                    .eq('id', this.sessionId);
-            } catch (_) {}
-            this._postFeedEvent('leave');
+        // The page is closing. Both requests must outlive it, so neither waits for the other.
+        _goOffline() {
+            const app = Alpine.store('app');
+            if (!this.sessionId || this._left || !app?.supabase) return;
+            this._left = true;
+            const send = (method, path, body) => {
+                try {
+                    fetch(app.supabaseUrl + '/rest/v1/' + path, {
+                        method,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': app.supabaseKey,
+                            'Authorization': 'Bearer ' + app.supabaseKey,
+                            'Prefer': 'return=minimal',
+                        },
+                        body: JSON.stringify(body),
+                        keepalive: true,
+                    }).catch(() => {});
+                } catch (_) {}
+            };
+            send('PATCH', 'presence_sessions?id=eq.' + this.sessionId,
+                { status: 'offline', last_heartbeat: new Date().toISOString() });
+            send('POST', 'presence_activity_feed', {
+                user_id: this.userId,
+                display_name: Alpine.store('gamification')?.displayName || 'Executive',
+                event_type: 'leave',
+            });
         },
 
         // ── Heartbeat ──────────────────────────────────────────────────
@@ -39796,7 +40221,7 @@ document.addEventListener('alpine:init', () => {
         _startIdleDetection() {
             this._idleResetHandler = () => {
                 this._lastActivity = Date.now();
-                if (this.myStatus === 'idle') {
+                if (this.myStatus === 'idle' && !this._choseIdle) {
                     this.myStatus = 'online';
                     this._upsertSession('online');
                 }
@@ -39871,17 +40296,18 @@ document.addEventListener('alpine:init', () => {
         // ── Fetchers ───────────────────────────────────────────────────
         async _fetchOnlineUsers() {
             const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
+            if (!sb) { this.loadFailed = true; return; }
             try {
                 const cutoff = new Date(Date.now() - STALE_THRESHOLD_MS).toISOString();
-                const { data } = await sb.from('presence_sessions')
+                const { data, error } = await sb.from('presence_sessions')
                     .select('*')
                     .neq('status', 'offline')
                     .gte('last_heartbeat', cutoff)
                     .order('xp', { ascending: false })
                     .limit(100);
+                this.loadFailed = !!error;
                 if (data) this.onlineUsers = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchActivityFeed() {
@@ -39926,13 +40352,14 @@ document.addEventListener('alpine:init', () => {
         _setupVisibilityHandlers() {
             this._visibilityHandler = () => {
                 if (document.hidden) {
+                    if (this._left) return; // Closing. Do not follow 'offline' with 'idle'.
                     if (this.myStatus === 'online') {
                         this.myStatus = 'idle';
                         this._upsertSession('idle');
                     }
                 } else {
                     this._lastActivity = Date.now();
-                    if (this.myStatus === 'idle') {
+                    if (this.myStatus === 'idle' && !this._choseIdle) {
                         this.myStatus = 'online';
                         this._upsertSession('online');
                     }
@@ -40004,6 +40431,7 @@ document.addEventListener('alpine:init', () => {
         setStatus(status) {
             if (!STATUS_META[status]) return;
             this.myStatus = status;
+            this._choseIdle = status === 'idle'; // A chosen status stays until the visitor changes it.
             this._upsertSession(status);
         },
 
@@ -40142,9 +40570,46 @@ document.addEventListener('alpine:init', () => {
 
     function detectDevice() {
         const ua = navigator.userAgent;
-        if (/Mobi|Android/i.test(ua)) return 'mobile';
-        if (/Tablet|iPad/i.test(ua)) return 'tablet';
+        // Current iPads call themselves Macintosh. Android tablets leave out "Mobile".
+        if (/Tablet|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+            (/Android/i.test(ua) && !/Mobi/i.test(ua))) return 'tablet';
+        if (/Mobi/i.test(ua)) return 'mobile';
         return 'desktop';
+    }
+
+    // The delete token stays private in the database, so every read names its columns.
+    const ENTRY_COLUMNS = 'id,user_id,display_name,avatar_color,rank_title,message,sentiment,parent_id,device_type,is_pinned,created_at';
+    const REACTION_COLUMNS = 'id,entry_id,user_id,emoji,created_at';
+    const getDeleteToken = () => window.browserSecret.get('bilingual_guestbook_key');
+
+    // Only the browser that wrote a message or reaction holds its token.
+    async function removeRow(sb, table, id) {
+        const { data, error } = await sb.rpc('guestbook_delete', { p_id: id, p_token: getDeleteToken() });
+        if (error?.code === 'PGRST202') {
+            // The database update that adds the function has not been run yet.
+            const direct = await sb.from(table).delete().eq('id', id).eq('user_id', getDeviceId());
+            if (direct.error) throw direct.error;
+        } else if (error) throw error;
+        else if (!data) {
+            // False also comes back when the row is already gone, for example after a double click.
+            const left = await sb.from(table).select('id').eq('id', id);
+            if (left.error || left.data.length) throw left.error || new Error('Not removed');
+        }
+    }
+
+    function postProblem(error) {
+        const reason = error?.message || '';
+        switch (error?.code) {
+            case '54000':
+                if (/daily/i.test(reason)) return 'You have reached the limit of 30 messages a day. Please come back tomorrow.';
+                if (/lifetime/i.test(reason)) return 'You have reached the limit of messages for one person.';
+                if (/busy/i.test(reason)) return 'The guestbook is busy right now. Please try again in a minute.';
+                return 'Please wait a few seconds before you post again.';
+            case '23505': return 'You already posted this message. Please write something new.';
+            case '23503': return 'That message was deleted, so it cannot take a reply.';
+            case '42501': return 'The guestbook is not taking messages right now. Please try again later.';
+            default: return 'Your message was not posted. Check your connection and try again.';
+        }
     }
 
     Alpine.store('guestbook', {
@@ -40168,6 +40633,8 @@ document.addEventListener('alpine:init', () => {
         sortBy: 'newest',
         searchQuery: '',
         lastPostTime: 0,
+        _now: Date.now(),
+        _posting: false,
         _initialized: false,
         _channel: null,
         _reactChannel: null,
@@ -40205,7 +40672,7 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 let query = sb.from('guestbook_entries')
-                    .select('*')
+                    .select(ENTRY_COLUMNS)
                     .is('parent_id', null);
 
                 if (this.filter === 'pinned') query = query.eq('is_pinned', true);
@@ -40273,7 +40740,7 @@ document.addEventListener('alpine:init', () => {
             if (!sb) return;
             try {
                 const { data } = await sb.from('guestbook_entries')
-                    .select('*')
+                    .select(ENTRY_COLUMNS)
                     .in('parent_id', parentIds)
                     .order('created_at', { ascending: true });
                 if (data) {
@@ -40295,16 +40762,9 @@ document.addEventListener('alpine:init', () => {
             if (!sb) return;
             try {
                 const { data } = await sb.from('guestbook_reactions')
-                    .select('*')
+                    .select(REACTION_COLUMNS)
                     .in('entry_id', entryIds);
-                if (data) {
-                    data.forEach(r => {
-                        if (!this.reactions[r.entry_id]) this.reactions[r.entry_id] = [];
-                        if (!this.reactions[r.entry_id].find(x => x.id === r.id)) {
-                            this.reactions[r.entry_id].push(r);
-                        }
-                    });
-                }
+                if (data) entryIds.forEach(id => { this.reactions[id] = data.filter(r => r.entry_id === id); });
             } catch (_) {}
         },
 
@@ -40312,15 +40772,21 @@ document.addEventListener('alpine:init', () => {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('guestbook_stats').select('*').single();
-                if (data) this.stats = data;
+                // The view has no count for today. Ask for entries since the reader's own midnight.
+                const midnight = new Date();
+                midnight.setHours(0, 0, 0, 0);
+                const [{ data }, today] = await Promise.all([
+                    sb.from('guestbook_stats').select('*').single(),
+                    sb.from('guestbook_entries').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
+                ]);
+                if (data) this.stats = { ...data, today_entries: today.count || 0 };
             } catch (_) {}
         },
 
         // ── Post Entry ─────────────────────────────────────────────────
         async postEntry() {
             const msg = (this.newMessage || '').trim();
-            if (!msg) return;
+            if (!msg || this._posting) return;
             if (msg.length > 500) return;
 
             if (Date.now() - this.lastPostTime < RATE_LIMIT_MS) return;
@@ -40332,9 +40798,10 @@ document.addEventListener('alpine:init', () => {
             }
 
             const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
+            if (!sb) { window._toast?.('Guestbook is unavailable. Check your connection and retry.', 'error'); return; }
 
             const gam = Alpine.store('gamification');
+            const parentId = this.replyingTo || null;
             const payload = {
                 user_id: getDeviceId(),
                 display_name: gam?.displayName || 'Executive',
@@ -40342,34 +40809,56 @@ document.addEventListener('alpine:init', () => {
                 rank_title: gam?.rank?.title || 'Intern',
                 message: msg,
                 sentiment: this._analyzeSentiment(msg),
-                parent_id: this.replyingTo || null,
+                parent_id: parentId,
                 device_type: detectDevice(),
+                delete_token: getDeleteToken(),
             };
 
-            const wasReply = !!this.replyingTo;
+            this._posting = true;
             try {
                 const { error } = await sb.from('guestbook_entries').insert(payload);
                 if (error) throw error;
                 this.newMessage = '';
                 this.replyingTo = null;
-                this.lastPostTime = Date.now();
+                this._startWait();
                 gam?.trackAction?.('Guestbook post');
-                if (!wasReply) await this.fetchEntries();
+                // A reply joins its message in place, wherever the reader has scrolled to.
+                if (parentId) await this._fetchReplies([parentId]);
+                else await this.fetchEntries();
                 this.fetchStats();
-            } catch (_) {}
+            } catch (e) {
+                window._toast?.(postProblem(e), 'error');
+            } finally {
+                this._posting = false;
+            }
+        },
+
+        // Alpine cannot see the clock move, so the countdown writes the time to a field.
+        _startWait() {
+            this.lastPostTime = this._now = Date.now();
+            const timer = setInterval(() => {
+                this._now = Date.now();
+                if (!this.isRateLimited) clearInterval(timer);
+            }, 1000);
         },
 
         async deleteEntry(entryId) {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                await sb.from('guestbook_entries')
-                    .delete()
-                    .eq('id', entryId)
-                    .eq('user_id', getDeviceId());
-                this.entries = this.entries.filter(e => e.id !== entryId);
+                await removeRow(sb, 'guestbook_entries', entryId);
+                this._dropEntry(entryId);
                 this.fetchStats();
-            } catch (_) {}
+            } catch (_) {
+                window._toast?.('Your message was not deleted. Please try again.', 'error');
+            }
+        },
+
+        _dropEntry(entryId) {
+            this.entries = this.entries.filter(e => e.id !== entryId);
+            this.entries.forEach(e => {
+                if (e._replies) e._replies = e._replies.filter(r => r.id !== entryId);
+            });
         },
 
         // ── Reactions ──────────────────────────────────────────────────
@@ -40381,19 +40870,22 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 if (existing) {
-                    await sb.from('guestbook_reactions').delete().eq('id', existing.id);
+                    await removeRow(sb, 'guestbook_reactions', existing.id);
                     this.reactions[entryId] = (this.reactions[entryId] || []).filter(r => r.id !== existing.id);
                 } else {
-                    const { data } = await sb.from('guestbook_reactions')
-                        .insert({ entry_id: entryId, user_id: userId, emoji })
-                        .select()
+                    const { data, error } = await sb.from('guestbook_reactions')
+                        .insert({ entry_id: entryId, user_id: userId, emoji, delete_token: getDeleteToken() })
+                        .select(REACTION_COLUMNS)
                         .single();
-                    if (data) {
-                        if (!this.reactions[entryId]) this.reactions[entryId] = [];
-                        this.reactions[entryId].push(data);
-                    }
+                    if (error?.code === '23505') return; // A double click: the first one already saved it.
+                    if (error) throw error;
+                    if (!this.reactions[entryId]) this.reactions[entryId] = [];
+                    // Realtime can deliver the same reaction before this reply does.
+                    if (!this.reactions[entryId].find(r => r.id === data.id)) this.reactions[entryId].push(data);
                 }
-            } catch (_) {}
+            } catch (_) {
+                window._toast?.('Your reaction was not saved. Please try again.', 'error');
+            }
         },
 
         getReactionCount(entryId, emoji) {
@@ -40448,18 +40940,15 @@ document.addEventListener('alpine:init', () => {
                                 this.entries.unshift(entry);
                             }
                         }
-                        this.stats.total_entries = (this.stats.total_entries || 0) + 1;
-                        this.stats.today_entries = (this.stats.today_entries || 0) + 1;
+                        this.fetchStats();
                     }
                 )
                 .on('postgres_changes',
                     { event: 'DELETE', schema: 'public', table: 'guestbook_entries' },
                     (payload) => {
                         if (!payload.old) return;
-                        this.entries = this.entries.filter(e => e.id !== payload.old.id);
-                        this.entries.forEach(e => {
-                            if (e._replies) e._replies = e._replies.filter(r => r.id !== payload.old.id);
-                        });
+                        this._dropEntry(payload.old.id);
+                        this.fetchStats();
                     }
                 )
                 .subscribe();
@@ -40475,9 +40964,9 @@ document.addEventListener('alpine:init', () => {
                                 this.reactions[r.entry_id].push(r);
                             }
                         } else if (payload.eventType === 'DELETE' && payload.old) {
-                            const r = payload.old;
-                            if (this.reactions[r.entry_id]) {
-                                this.reactions[r.entry_id] = this.reactions[r.entry_id].filter(x => x.id !== r.id);
+                            // A delete carries only the row ID, not the entry it belonged to.
+                            for (const id in this.reactions) {
+                                this.reactions[id] = this.reactions[id].filter(x => x.id !== payload.old.id);
                             }
                         }
                     }
@@ -40524,11 +41013,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         get isRateLimited() {
-            return Date.now() - this.lastPostTime < RATE_LIMIT_MS;
+            return this._now - this.lastPostTime < RATE_LIMIT_MS;
         },
 
         get rateLimitRemaining() {
-            const remaining = Math.ceil((RATE_LIMIT_MS - (Date.now() - this.lastPostTime)) / 1000);
+            const remaining = Math.ceil((RATE_LIMIT_MS - (this._now - this.lastPostTime)) / 1000);
             return Math.max(0, remaining);
         },
 
@@ -40617,8 +41106,10 @@ document.addEventListener('alpine:init', () => {
 
     function detectDevice() {
         const ua = navigator.userAgent;
-        if (/Mobi|Android/i.test(ua)) return 'mobile';
-        if (/Tablet|iPad/i.test(ua)) return 'tablet';
+        // Current iPads call themselves Macintosh. Android tablets leave out "Mobile".
+        if (/Tablet|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+            (/Android/i.test(ua) && !/Mobi/i.test(ua))) return 'tablet';
+        if (/Mobi/i.test(ua)) return 'mobile';
         return 'desktop';
     }
 
@@ -40691,6 +41182,7 @@ document.addEventListener('alpine:init', () => {
         browserBreakdown: [],
         dashboardLoaded: false,
         dashboardLoading: false,
+        loadFailed: false,
         refreshCount: 0,
 
         TOOL_LABELS,
@@ -40780,6 +41272,7 @@ document.addEventListener('alpine:init', () => {
         async fetchDashboard() {
             if (this.dashboardLoaded || this.dashboardLoading) return;
             this.dashboardLoading = true;
+            this.loadFailed = !Alpine.store('app')?.supabase;
 
             await Promise.all([
                 this._fetchSummary(),
@@ -40790,7 +41283,7 @@ document.addEventListener('alpine:init', () => {
                 this._fetchBrowserBreakdown(),
             ]);
 
-            this.dashboardLoaded = true;
+            this.dashboardLoaded = !this.loadFailed;
             this.dashboardLoading = false;
         },
 
@@ -40798,8 +41291,10 @@ document.addEventListener('alpine:init', () => {
             if (this.dashboardLoading) return;
             const sections = ['summary', 'toolPopularity', 'dailyTrend', 'hourlyDist', 'deviceBreakdown', 'browserBreakdown'];
             const before = sections.map(key => this[key]);
+            const hadData = this.dashboardLoaded;
             this.dashboardLoaded = false;
             await this.fetchDashboard();
+            if (hadData) this.dashboardLoaded = true; // Keep the last good numbers under the error.
             if (sections.some((key, i) => this[key] !== before[i])) this.refreshCount++;
         },
 
@@ -40807,54 +41302,63 @@ document.addEventListener('alpine:init', () => {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_stats_summary').select('*').single();
+                const { data, error } = await sb.from('visitor_stats_summary').select('*').single();
+                if (error) throw error;
                 if (data) this.summary = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchToolPopularity() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_tool_popularity').select('*');
-                if (data) this.toolPopularity = data;
-            } catch (_) {}
+                const { data, error } = await sb.from('visitor_tool_popularity').select('*');
+                if (error) throw error;
+                // Older rows also counted every return to the tool list.
+                if (data) this.toolPopularity = data.filter(tool => tool.tool_id !== 'dashboard');
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchDailyTrend() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_daily_trend').select('*');
+                const { data, error } = await sb.from('visitor_daily_trend').select('*');
+                if (error) throw error;
                 if (data) this.dailyTrend = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchHourlyDist() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_hourly_distribution').select('*');
-                if (data) this.hourlyDist = data;
-            } catch (_) {}
+                const { data, error } = await sb.from('visitor_hourly_distribution').select('*');
+                if (error) throw error;
+                // The database counts by UTC hour. Show the hours of the reader's own clock.
+                const shift = -Math.round(new Date().getTimezoneOffset() / 60);
+                if (data) this.hourlyDist = data.map(row => ({ ...row, hour: (Number(row.hour) + shift + 24) % 24 }));
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchDeviceBreakdown() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_device_breakdown').select('*');
+                const { data, error } = await sb.from('visitor_device_breakdown').select('*');
+                if (error) throw error;
                 if (data) this.deviceBreakdown = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         async _fetchBrowserBreakdown() {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('visitor_browser_breakdown').select('*');
+                const { data, error } = await sb.from('visitor_browser_breakdown').select('*');
+                if (error) throw error;
                 if (data) this.browserBreakdown = data;
-            } catch (_) {}
+            } catch (_) { this.loadFailed = true; }
         },
 
         // ── Computed Helpers ───────────────────────────────────────────
@@ -40886,8 +41390,8 @@ document.addEventListener('alpine:init', () => {
 
         formatDay(dateStr) {
             if (!dateStr) return '';
-            const d = new Date(dateStr);
-            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const d = new Date(dateStr); // A bare date is midnight UTC, so print it in UTC too.
+            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
         },
 
         formatHour(h) {
@@ -43059,9 +43563,10 @@ window._isDbPausedError = function(error) {
     if (!error) return false;
     const msg = (error.message || error.msg || '').toLowerCase();
     const code = String(error.code || '');
-    return msg.includes('project is paused') || msg.includes('unavailable') ||
-           msg.includes('failed to fetch') || msg.includes('networkerror') ||
-           code === '503' || code === 'PGRST503';
+    // PGRST000 to PGRST003 mean that the API is up but cannot reach the database.
+    return msg.includes('project is paused') || msg.includes('project paused') || msg.includes('unavailable') ||
+           msg.includes('failed to fetch') || msg.includes('load failed') || msg.includes('networkerror') ||
+           /^PGRST00[0-3]$/.test(code) || code === '503' || code === 'PGRST503';
 };
 
 window._handleDbError = function(error) {
@@ -43689,6 +44194,8 @@ _imgTouchStart(e) {
 
 _imgTouchMove(e) {
     const iv = this.imageViewer;
+    // A finger that moves is not the first half of a double tap.
+    if (e.touches.length > 1 || Math.hypot(e.touches[0].clientX - iv.dragStartX, e.touches[0].clientY - iv.dragStartY) > 10) iv.lastTapTime = 0;
     if (e.touches.length === 2) {
         e.preventDefault();
         const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -44801,13 +45308,20 @@ _applyZoom() {
             })();
 
             // 1. VIP ACCESS CHECK
+            let storedVip = false;
+            try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
+            const cardUrl = new URL(location.href);
+            if (storedVip && cardUrl.searchParams.get('access') === 'vip_nfc_001') {
+                // The card opens the simulations again. A reload then keeps the page that is open.
+                cardUrl.searchParams.delete('access');
+                if (!cardUrl.hash && !cardUrl.searchParams.has('section')) cardUrl.searchParams.set('section', 'sims');
+                history.replaceState(history.state, '', cardUrl);
+            }
             const params = new URLSearchParams(window.location.search);
             const amrEntry = ['office','lab','bank','guide','amr'].find(key => params.get(key) === '1');
             const previewAmr = !!amrEntry && !location.hash && params.get('welcome') !== '1'
                 && !['access', 'team_code', 'challenger'].some(key => params.has(key));
             const urlCode = params.get('access');
-            let storedVip = false;
-            try { storedVip = localStorage.getItem('vip_granted') === '1'; } catch(e) {}
 
             if (storedVip) {
                 this.isVipMode = true;
@@ -44847,7 +45361,8 @@ _applyZoom() {
             window.BookRoutes.install(this);
             this.showLanding = !previewAmr && !window.BookRoutes.valid(params.get('section')) &&
                 (window.isSeriesHome || window.safeStorage.get('app_entered') !== 'true');
-            if (previewAmr) window.safeStorage.set('app_entered', 'true');
+            if (!this.showLanding) window.safeStorage.set('app_entered', 'true');
+            else if (window.isSeriesHome) history.replaceState({ ...history.state, bookHome: true }, '');
             this.$nextTick(() => {
                 this._dismissPreloader();
                 if (!previewAmr) return;
@@ -44887,14 +45402,12 @@ if (window.supabase) {
     appStore.dbChecking = true;
     (async () => {
         try {
-            const { error } = await this.supabase.from('guestbook_entries').select('id', { count: 'exact', head: true });
-            if (error && (error.message?.toLowerCase().includes('project is paused') ||
-                          error.message?.toLowerCase().includes('unavailable') ||
-                          error.code === '503' || error.code === 'PGRST503')) {
+            const { error, status } = await this.supabase.from('guestbook_entries').select('id', { count: 'exact', head: true });
+            // A HEAD reply has no body, so only its status can say that the database is down.
+            // The client stays in place, so every Retry works again once the database is back.
+            if (error && (status >= 502 || window._isDbPausedError(error))) {
                 appStore.dbPaused = true;
-                appStore.supabase = null;
-                this.supabase = null;
-                console.warn('[Supabase] Database is paused (free-tier inactivity). Online features disabled.');
+                console.warn('[Supabase] Database is paused or unreachable.');
             } else {
                 appStore.dbPaused = false;
             }
@@ -44965,6 +45478,7 @@ if (Alpine.store('academy')) {
     // can hide themselves during the landing/launch screen.
     this.$watch('showLanding', (val) => {
         if (Alpine.store('app')) Alpine.store('app').showLanding = val;
+        if (!val) this.closeTrailer(); // Forward and tool links also leave the home page.
     });
     if (Alpine.store('app')) Alpine.store('app').showLanding = this.showLanding;
     // Apply once on init
@@ -44981,11 +45495,18 @@ if (Alpine.store('academy')) {
             if (challenger) {
                 try {
                     this.challengerData = JSON.parse(atob(challenger));
-                    this.currentTab = 'assessment';
+                    // Open the audit as a tool link does. A section or tool in the address is where
+                    // the visitor went next, and a reload stays there.
+                    if (!location.hash && !params.has('section')) {
+                        const auditUrl = new URL(location.href);
+                        auditUrl.hash = 'tool/assessment';
+                        history.replaceState(history.state, '', auditUrl);
+                    }
                 } catch (e) { console.error("URL Parameter Error", e); }
             }
 
             // Restore Data
+            this.shadowAudit.init();
             try {
                 const savedKey = localStorage.getItem('bilingual_api_key');
                 if(savedKey) this.userApiKey = savedKey;
@@ -44999,7 +45520,8 @@ if (Alpine.store('academy')) {
                 }
                 
                 const savedTeam = localStorage.getItem('bilingual_active_team');
-                if (savedTeam && !teamCode) {
+                // An invite replaces the saved team only once joining works.
+                if (savedTeam) {
                     this.teamManager.activeTeam = JSON.parse(savedTeam);
                     this.teamManager.view = 'dashboard';
                     // We use $nextTick to ensure Supabase client is ready
@@ -45076,7 +45598,9 @@ this.$watch('currentTab', (value) => {
         Alpine.store('gamification')?.trackToolUse('library', 'academy');
     }
     Alpine.store('presence').trackToolSwitch(value, Alpine.store('app').currentGroup);
-    Alpine.store('visitorStats').trackToolUse(value);
+    if (value !== 'dashboard') Alpine.store('visitorStats').trackToolUse(value);
+    // Colleagues may have submitted since the last look.
+    if (value === 'assessment') this.teamManager.fetchResults();
 });
 
 // Also watch for skill changes
@@ -45096,7 +45620,7 @@ this.$watch('talentSkills', () => {
                     this.syncToolLocation();
                     if (this.currentTab === 'assessment') return this.teamManager.joinByLink(teamCode);
                 });
-            } else if (!params.has('challenger') && !params.has('access')) {
+            } else if (this.isVipMode || urlCode !== 'vip_nfc_001') { // Otherwise activateVip() goes on from the open prompt.
                 if (!this.showLanding && !location.hash && !window.AmrQRScan?.read()) {
                     let saved;
                     try { saved = JSON.parse(sessionStorage.getItem('book_position')); } catch {}
@@ -45313,6 +45837,7 @@ window.addEventListener('theme-changed', () => {
                     this.showLanding = false;
                     this.viewMode = 'tools';
                     this.toolQuery = '';
+                    window.BookRoutes.move(this, window.BookRoutes.current(this), { replace: true });
                     this.showToolDirectory();
                     window._toast?.('This tool link is unavailable. Search for a tool by name.', 'warn');
                     return;
@@ -45412,6 +45937,8 @@ window.addEventListener('theme-changed', () => {
                 return;
             }
             this.clearToolLocation();
+            // The address opened the tool itself. Name the directory, so a reload stays here.
+            window.BookRoutes.move(this, window.BookRoutes.current(this), { replace: true });
             this.showToolDirectory();
         },
 
@@ -45451,6 +45978,11 @@ window.addEventListener('theme-changed', () => {
                 Alpine.store('haptics')?.fire('press');
                 this.openVipTerminal('', null, null, true);
                 return;
+            }
+            // Amr's office can lead here from the home page.
+            if (this.showLanding && !options.restoring) {
+                this.enterApp();
+                options = { ...options, replace: true };
             }
             Alpine.store('haptics')?.fire('nav');
             this.outlineReturn = null;
@@ -45498,7 +46030,12 @@ _ensureYouTubeAPI() {
             first.parentNode.insertBefore(tag, first);
         }
         setTimeout(() => reject(new Error('YouTube API load timeout')), 15000);
-    }).catch(err => { console.warn('[YT]', err.message); });
+    }).catch(err => {
+        console.warn('[YT]', err.message);
+        // Ask YouTube again when the next video is opened.
+        this._ytApiPromise = null;
+        document.getElementById('yt-api-script')?.remove();
+    });
     return this._ytApiPromise;
 },
 
@@ -45523,10 +46060,8 @@ async _initLandingPlayer() {
     this._landingPlayerLoading = true;
 
     await this._ensureYouTubeAPI();
-    if (!window.YT?.Player || !this.showLanding || !this.trailerOpen || !document.getElementById('youtube-player')) {
-        this._landingPlayerLoading = false;
-        return;
-    }
+    this._landingPlayerLoading = false;
+    if (!window.YT?.Player || !this.showLanding || !this.trailerOpen || !document.getElementById('youtube-player')) return;
 
     this.player = new YT.Player('youtube-player', {
         videoId: '8GvrODrkQ7M',
@@ -46202,15 +46737,15 @@ teamManager: {
     // 4. Submit My Score to the Team
     async submitScore(scores, role, total) {
         if (!this.activeTeam) return;
-        // Keep one UUID for every retry, including a lost response to a successful write.
-        const bytes = crypto.getRandomValues(new Uint8Array(16));
-        bytes[6] = (bytes[6] & 15) | 64;
-        bytes[8] = (bytes[8] & 63) | 128;
-        const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-        const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+        // The role box is empty after a reload. Keep the role that these answers were given in.
+        if (role) window.safeStorage.set('bilingual_team_role', role);
+        else role = window.safeStorage.get('bilingual_team_role');
+        // One key covers these answers until Reset, across retries, corrections and reloads.
+        // The row ID is a hash of it, so only this browser can replace the row.
         this.submission = {
             status: 'ready',
-            row: { id, team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
+            key: window.browserSecret.get('bilingual_team_answer'),
+            row: { team_id: this.activeTeam.id, role: role || 'Anonymous', scores, total_score: total }
         };
         await this.saveSubmission();
     },
@@ -46219,17 +46754,24 @@ teamManager: {
         const submission = this.submission;
         if (!submission || !['ready', 'error'].includes(submission.status) || this.activeTeam?.id !== submission.row.team_id) return;
         submission.status = 'saving';
+        const { key, row } = submission;
         try {
-            const { error } = await this.supabase.from('team_results').upsert(
-                submission.row, { onConflict: 'id', ignoreDuplicates: true }
-            );
+            let { error } = await this.supabase.rpc('team_result_save', {
+                p_key: key, p_team_id: row.team_id, p_role: row.role, p_scores: row.scores, p_total: row.total_score
+            });
+            if (error?.code === 'PGRST202') {
+                // The database update that adds the function has not been run yet. Write the same row directly.
+                const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key + row.team_id));
+                const id = Array.from(new Uint8Array(digest, 0, 16), byte => byte.toString(16).padStart(2, '0')).join('');
+                ({ error } = await this.supabase.from('team_results').upsert({ id, ...row }, { onConflict: 'id' }));
+            }
             if (error) throw error;
         } catch (_) {
             submission.status = 'error';
             return;
         }
         submission.status = 'saved';
-        if (this.submission?.row.id === submission.row.id) await this.refreshSubmission();
+        if (this.submission === submission) await this.refreshSubmission();
     },
 
     async refreshSubmission() {
@@ -46769,7 +47311,7 @@ tools: {
 
         // === Ch.9 — Meridian Trust (case study) ===
         { id: 'meridianday1', label: 'Meridian Day 1', desc: 'Play Sarah\'s first day as CDO.', icon: 'fa-solid fa-building-columns', color: 'text-purple-400' },
-        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 4 endings: Tikkie / Mixed / Stalled / Halted.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
+        { id: 'instantloanmvp', label: 'Instant Loan MVP', desc: 'Build the Meridian instant-loan Lighthouse over 12 weeks. 5 endings: Tikkie / Mixed / Stalled / Halted / Bankruptcy.', icon: 'fa-solid fa-tower-broadcast', color: 'text-emerald-400' },
         { id: 'simulator', label: 'Case Study', desc: '90-Day Turnaround Simulation.', icon: 'fa-solid fa-chess-knight', color: 'text-white' },
 
         // === Ch.10 — Future Bank ===
@@ -46885,6 +47427,7 @@ setPlayerVolume(newVolume) {
         if (volume === 0) {
             this.videoMuted = true;
         } else {
+            this.player.unMute?.();
             this.videoMuted = false;
             this.volumeBeforeMute = volume; // Remember volume when unmuting
         }
@@ -47073,29 +47616,32 @@ acShowControls() {
     }, 3000);
 },
 
+  closeTrailer() {
+    this.player?.destroy?.();
+    this.player = null;
+    this.trailerOpen = false;
+    this._landingPlayerReady = false;
+    this.videoMuted = false;
+    this.videoPlaying = false;
+    this.videoCurrentTime = 0;
+    this.videoDuration = 0;
+    clearInterval(this.updateTimeInterval);
+    this.updateTimeInterval = null;
+  },
+
   enterApp() {
     window.safeStorage.set('app_entered', 'true');
     const entryUrl = new URL(location.href);
     if (window.isSeriesHome || entryUrl.searchParams.has('welcome')) {
-        window.isSeriesHome = false;
         if (!entryUrl.hash && !entryUrl.searchParams.has('section')) entryUrl.searchParams.set('section','ebook');
         entryUrl.searchParams.delete('welcome');
-        history.replaceState(history.state, '', entryUrl);
+        // Book 1 gets its own entry, so Back returns to the home page.
+        if (window.isSeriesHome) window.BookRoutes.destination({ bookSection: 'ebook' }, entryUrl);
+        else history.replaceState(history.state, '', entryUrl);
+        window.isSeriesHome = false;
     }
 
-    if (this.player && this.player.destroy) {
-        this.player.destroy();
-        this.player = null;
-    }
-    this.videoPlaying = false;
-    this.videoCurrentTime = 0;
-    this.videoDuration = 0;
-
-    if (this.updateTimeInterval) {
-        clearInterval(this.updateTimeInterval);
-        this.updateTimeInterval = null;
-    }
-
+    this.closeTrailer();
     this.showLanding = false;
     this.$nextTick(() => document.getElementById('app-content')?.focus({ preventScroll: true }));
     Alpine.store('haptics')?.fire('heavy');
@@ -47278,7 +47824,16 @@ acShowControls() {
                 else window.BookRoutes.selectTool(this,group,requested);
                 return;
             }
-            this.navigateToSection('sims');
+            // Take the used code out of the card link, so the page can be reloaded and shared.
+            const url = new URL(location.href);
+            const card = url.searchParams.has('access');
+            if (card) {
+                url.searchParams.delete('access');
+                history.replaceState(history.state, '', url);
+            }
+            if (this.showLanding) this.enterApp();
+            if (card && location.hash.startsWith('#tool/')) this.syncToolLocation();
+            else this.navigateToSection('sims', { replace: card });
         },
 
         showVipWelcomeBack() {
@@ -47553,22 +48108,26 @@ acShowControls() {
             const dataScore = this.assessmentData[0].questions.reduce((a,b)=>a+b.score,0);
             const deliveryScore = this.assessmentData[1].questions.reduce((a,b)=>a+b.score,0);
             const cultureScore = this.assessmentData[2].questions.reduce((a,b)=>a+b.score,0);
-            const total = this.calculateScore.total;
+            const { total, isSafetyVeto, isManualDrag } = this.calculateScore;
             
             // 2. DIAGNOSE THE "BURNING PLATFORM" (Weakest Link)
+            // Five answers of 1 to 5 give a section 5 to 25. Below 15 its average is under 3.
+            // When no section is that low, a veto or penalty still points to its own section.
+            const weakest = Math.min(cultureScore, dataScore, deliveryScore);
+            const weak = weakest < 15;
             let focusArea = "General Optimization";
             let chapterRef = "Chapter 7: The Playbook";
             let specificTask = "Launch a Lighthouse Pilot";
             
-            if (cultureScore <= 8) {
+            if (weak ? cultureScore === weakest : isSafetyVeto) {
                 focusArea = "Toxic Culture";
                 chapterRef = "Chapter 3: Cultural Debt & Chapter 8: Leadership";
                 specificTask = "Run a 'Bad News' Audit (kill the Green Light lies).";
-            } else if (dataScore <= 8) {
+            } else if (weak && dataScore === weakest) {
                 focusArea = "Data Swamp";
                 chapterRef = "Chapter 2: Data Millstone & Chapter 5: Governance";
                 specificTask = "Map the 'Horror Path' of a single report.";
-            } else if (deliveryScore <= 8) {
+            } else if (weak || isManualDrag) {
                 focusArea = "Waterfall Process";
                 chapterRef = "Chapter 4: Agile Mindset & Chapter 6: Project to Product";
                 specificTask = "Automate one compliance check in the CI/CD pipeline.";
@@ -47582,14 +48141,30 @@ acShowControls() {
             
             doc.setTextColor(255, 255, 255);
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(22);
         
             // Dynamic Title Logic
             const title = this.teamManager && this.teamManager.activeTeam 
                 ? `TEAM PLAYBOOK: ${this.teamManager.activeTeam.name.toUpperCase()}` 
                 : "TRANSFORMATION PLAYBOOK";
             
-            doc.text(title, 105, 20, null, "center");
+            // A team name can be long, or in a script the built-in PDF fonts do not have.
+            // Shrink it to fit, then wrap. Such letters are drawn the way the browser shows them.
+            const { needsShaping, shapedText } = window.PdfText;
+            const complex = needsShaping(title);
+            let size = 22;
+            let shaped = shapedText(size, true);
+            doc.setFontSize(size);
+            while (size > 12 && (complex ? shaped.width(title) : doc.getTextWidth(title)) > 180) {
+                doc.setFontSize(--size);
+                shaped = shapedText(size, true);
+            }
+            const titleLines = complex ? shaped.wrap(title, 180) : doc.splitTextToSize(title, 180);
+            if (titleLines.length > 2) titleLines.splice(1, titleLines.length, titleLines[1] + '...');
+            titleLines.forEach((line, i) => {
+                const y = titleLines.length > 1 ? 14 + i * 7 : 20;
+                if (complex) shaped.draw(doc, line, 105, y, 'center', '#ffffff');
+                else doc.text(line, 105, y, null, "center");
+            });
             
             doc.setFontSize(10);
             doc.setFont("helvetica", "normal");
@@ -47895,6 +48470,8 @@ TONE: Professional, objective, high-agency.`;
             this.assessmentSubmitted = false; 
             this.percentileResult = null;
             this.teamManager.submission = null;
+            window.browserSecret.forget('bilingual_team_answer'); // The next answers count as a new respondent.
+            window.safeStorage.remove('bilingual_team_role');
             try { localStorage.removeItem('bilingual_scores'); } catch(e){} 
             this.assessmentData.forEach(s => s.questions.forEach(q => q.score = 3)); 
         },
@@ -47913,77 +48490,60 @@ async submitAndBenchmark() {
             this.benchmarkLoading = true;
             const myScore = this.calculateScore.total;
             let total = 0;
-            let lower = 0;
-            let source = "Live Satellite"; // Default source
+            let higher = 0;
 
             try {
-                // 2. Try Supabase (Online Mode)
-                if (this.supabase) {
-                    // A. Upload your score
-                    await this.supabase.from('benchmarks').insert({ 
-                        score: myScore, 
-                        industry: this.selectedIndustry 
-                    });
+                if (!this.supabase) throw new Error("Supabase not initialized");
+                // 2. Upload your score
+                await this.supabase.from('benchmarks').insert({ 
+                    score: myScore, 
+                    industry: this.selectedIndustry 
+                });
 
-                    // B. Get counts from DB
-                    const { count: dbTotal } = await this.supabase
-                        .from('benchmarks')
-                        .select('*', { count: 'exact', head: true });
-                    
-                    const { count: dbLower } = await this.supabase
-                        .from('benchmarks')
-                        .select('*', { count: 'exact', head: true })
-                        .lt('score', myScore);
+                // 3. Get counts from DB
+                const { count: dbTotal } = await this.supabase
+                    .from('benchmarks')
+                    .select('*', { count: 'exact', head: true });
+                
+                const { count: dbHigher } = await this.supabase
+                    .from('benchmarks')
+                    .select('*', { count: 'exact', head: true })
+                    .gt('score', myScore);
 
-                    if (dbTotal !== null && dbLower !== null) {
-                        total = dbTotal;
-                        lower = dbLower;
-                    } else {
-                        throw new Error("Database returned null");
-                    }
-                } else {
-                    throw new Error("Supabase not initialized");
-                }
-
+                if (dbTotal == null || dbHigher == null) throw new Error("Database returned null");
+                total = dbTotal;
+                higher = dbHigher;
             } catch (err) {
-                // 3. Fallback to Offline Mode (If DB fails or is blocked)
-                console.warn("Switching to Offline Benchmarks:", err);
-                source = "Offline Database";
-
-                // Use the variable we created at the bottom of the file
-                if (typeof offlineBenchmarks !== 'undefined') {
-                    total = offlineBenchmarks.length;
-                    // Count how many people in the list have a lower score than you
-                    lower = offlineBenchmarks.filter(b => b.score < myScore).length;
-                } else {
-                    _toast("Could not connect to benchmark database.", 'error');
-                    this.benchmarkLoading = false;
-                    return;
-                }
+                // Without the real audits there is nothing to rank against.
+                console.warn("Benchmark unavailable:", err);
+                _toast("Could not connect to benchmark database.", 'error');
+                this.benchmarkLoading = false;
+                return;
             }
 
-            // 4. Calculate Percentile (Same math for both Online & Offline)
+            // 4. A handful of audits says nothing about the market
             this.totalBenchmarks = total;
-            let percentile = 0;
-            if (total > 0) {
-                const betterThanPercentage = (lower / total) * 100;
-                percentile = Math.max(1, Math.round(100 - betterThanPercentage));
+            const minimum = 10;
+            if (total < minimum) {
+                this.percentileResult = {
+                    rank: 'Not ranked yet',
+                    msg: `A ranking needs at least ${minimum} audits. Audits so far: ${total}.`
+                };
+                this.benchmarkLoading = false;
+                return;
             }
 
-            // 5. Generate Message based on Percentile
+            // 5. Your place counts from the top. Only a higher score ranks ahead of you, a tie does not.
+            const percentile = Math.min(100, Math.max(1, Math.round((higher + 1) / total * 100)));
+
+            // 6. Generate Message based on Percentile
             let msg = "";
             if (percentile <= 20) msg = "You are leading the market. Your architecture is an asset.";
             else if (percentile >= 50) msg = "You are lagging behind the Fintech Tsunami. Immediate intervention required.";
             else msg = "You are in the pack. Transformation is critical to survive.";
 
-            // 6. Display Result
-            this.percentileResult = { rank: `Top ${percentile}%`, msg: msg };
-            
-            // Optional: Small toast to show if we used offline data
-            if (source === "Offline Database") {
-                console.log("Benchmark calculated using offline dataset.");
-            }
-            
+            // 7. Display Result
+            this.percentileResult = { ranked: true, rank: `Top ${percentile}%`, msg: msg };
             this.benchmarkLoading = false;
         },
         
@@ -49352,13 +49912,15 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
             },
             summary: { totalCost: 0, hiddenTax: 0, highRiskCount: 0 },
 
+            // Alpine does not start nested objects, so the app calls this when it restores saved data.
             init() {
-                // Load from local storage if available
-                const saved = localStorage.getItem('bilingual_shadow_inventory');
-                if (saved) {
-                    this.inventory = JSON.parse(saved);
+                try {
+                    const saved = JSON.parse(localStorage.getItem('bilingual_shadow_inventory'));
+                    if (!Array.isArray(saved)) return;
+                    // Earlier versions could store a risk of 12.
+                    this.inventory = saved.map(t => ({ ...t, risk: Math.min(10, t.risk) }));
                     this.calculateTotals();
-                }
+                } catch (_) {}
             },
 
             addTool() {
@@ -49381,8 +49943,8 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
                 if (f.dataLevel === 'confidential') risk = 7;
                 if (f.dataLevel === 'restricted') risk = 10; // PII/Financials
                 
-                // Penalty for silos handling restricted data
-                if (risk >= 7 && f.integration === 'silo') risk += 2; // Data leakage risk is higher
+                // Penalty for silos handling confidential or restricted data
+                if (risk >= 7 && f.integration === 'silo') risk = Math.min(10, risk + 2); // Data leakage risk is higher
 
                 // 4. Verdict
                 let verdict = "ALLOW";
@@ -49430,9 +49992,10 @@ TONE: Accountable, transparent, systems-thinking (blame the process, not the per
                 const highRiskTools = this.inventory.filter(t => t.risk >= 8);
                 const siloTools = this.inventory.filter(t => t.integration === 'silo');
                 const totalWaste = this.summary.hiddenTax;
+                const levels = [...new Set(highRiskTools.map(t => t.dataLevel))].join(' and ');
 
                 let focus = "";
-                if (highRiskTools.length > 0) focus = `SECURITY ALERT. We have ${highRiskTools.length} tools handling Restricted Data without IT oversight.`;
+                if (highRiskTools.length > 0) focus = `SECURITY ALERT. We have ${highRiskTools.length} tools handling ${levels} data without IT oversight.`;
                 else if (siloTools.length > 3) focus = `DATA FRAGMENTATION. We have ${siloTools.length} data silos creating manual work.`;
                 else focus = "COST OPTIMIZATION. We are paying a 'Shadow Tax' on unmanaged licenses.";
 
@@ -51811,12 +52374,4 @@ meetingTicker: {
     })); // <--- Closes Alpine.data
 }); // <--- Closes Event Listener
 
-// ------------------------------------------------------------------
-// OFFLINE BENCHMARK DATA (Fallback if Database fails)
-// ------------------------------------------------------------------
-const offlineBenchmarks = [
-    {"score":18,"industry":"Traditional Bank"}, 
-    {"score":25,"industry":"Traditional Bank"}, 
-    {"score":75,"industry":"Neobank"}
-];
 

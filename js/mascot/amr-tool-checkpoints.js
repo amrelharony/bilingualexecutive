@@ -248,7 +248,7 @@
         const base={public:1,internal:3,confidential:7,restricted:10}[row.dataLevel];
         requireValue(typeof base==='number','dataLevel');
         const silo=row.integration==='silo',hiddenTax=Number(row.licenseCost)*(silo?.5:.1);
-        const risk=base+(base>=7&&silo?2:0);
+        const risk=Math.min(10,base+(base>=7&&silo?2:0));
         const verdict=risk>=8?'SHUTDOWN':risk>=5?'REGULATE':row.licenseCost>50000?'CONSOLIDATE':'ALLOW';
         return {...row,hiddenTax,trueCost:Number(row.licenseCost)+hiddenTax,risk,verdict};
     }
@@ -290,12 +290,14 @@
                 const id=patch.selectedProduct,inc=patch.activeIncident;
                 patch.selectedProduct=patch.products.find(p=>p.id===id)??null;
                 ensure(id===null||patch.selectedProduct,'product');
+                const detail=(p,i)=>({...i,product:p.name,owner:p.owner,
+                    errorMsg:i.type==='schema'?"ERR_NULL_POINTER: 'Credit_Score' field missing in stream.":"ERR_TIMEOUT: Kafka Consumer Lag > 5000ms."});
                 if(inc){
                     ensure(patch.selectedProduct&&['schema','latency'].includes(inc.type),'incident');
-                    inc.product=patch.selectedProduct.name;
-                    inc.owner=patch.selectedProduct.owner;
-                    inc.errorMsg=inc.type==='schema'?"ERR_NULL_POINTER: 'Credit_Score' field missing in stream.":"ERR_TIMEOUT: Kafka Consumer Lag > 5000ms.";
+                    patch.activeIncident=detail(patch.selectedProduct,inc);
                 }
+                // Only the open product travels with its cost. Another failed one starts its count again.
+                patch.products.forEach(p=>{p.incident=p.status==='critical'?detail(p,{type:p.slo.freshness<p.slo.accuracy?'latency':'schema',startTime:'',totalCost:0}):null;});
                 todo.push(()=>{if(a.isLive)a.toggleSim();});
                 break;
             }

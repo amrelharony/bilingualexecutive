@@ -27,7 +27,12 @@ document.addEventListener('alpine:init', () => {
             if (!this.rules.length) { _toast('Add at least one rule.', 'warning'); return; }
             Alpine.store('gamification').trackToolUse('aria', 'sims');
             this.simulating = true;
-            setTimeout(() => { this.runSim(); this.simulating = false; this.gameOver = true; }, 800);
+            setTimeout(() => {
+                this.runSim();
+                this.simulating = false;
+                this.gameOver = true;
+                Alpine.store('gamification')?.trackGameComplete?.(this.outcome.verdictColor === 'text-green-400');
+            }, 800);
         },
 
         runSim() {

@@ -588,7 +588,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   function filterCatalog() {
     const words = search.value.toLowerCase().trim().split(/\s+/)
     const visible = rows.filter(item => words.every(w=>item.search.includes(w)))
-    summary.textContent = visible.length ? visible.length+' matches' : 'No matches. Try a topic or chapter number.'
+    summary.textContent = visible.length ? visible.length+(visible.length===1 ? ' match' : ' matches') : 'No matches. Try a topic or chapter number.'
     matches.replaceChildren()
     let group=''
     for (const item of visible) {
@@ -771,32 +771,17 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     const b = avatar.getBoundingClientRect()
     if (scrollY>40 && b.top >= 0 && b.bottom <= innerHeight+1 && avatar.closest('.mentor-dock')) pass('scroll')
   },{passive:true})
-  // Confirm what appeared in the dock, even when a transition was interrupted.
+  // Confirm the lean that Amr takes in the dock. His drawing reads it from this property.
   const directions = new Set()
-  let measuring = false
   function observeLean() {
-    if (measuring || !enabled || !dock.contains(avatar) || document.hidden) return
-    measuring = true
-    const end = performance.now() + 400
-    function sample() {
-      if (enabled && dock.contains(avatar) && !document.hidden) {
-        const matrix = getComputedStyle(sprite).transform
-        if (matrix !== 'none') {
-          const rotation = new DOMMatrixReadOnly(matrix)
-          const degrees = Math.atan2(rotation.b,rotation.a)*180/Math.PI
-          if (Math.abs(degrees) >= 4) {
-            directions.add(Math.sign(degrees))
-            pass('tilt')
-            const chip = test.querySelector('[data-check="tilt"]')
-            const caption = directions.size === 2 ? 'Both ways ✓' : degrees < 0 ? 'Left ✓' : 'Right ✓'
-            if (chip.textContent !== caption) chip.textContent = caption
-          }
-        }
-        if (directions.size < 2 && performance.now() < end) return requestAnimationFrame(sample)
-      }
-      measuring = false
-    }
-    requestAnimationFrame(sample)
+    if (!grant || !dock.contains(avatar) || document.hidden) return
+    const degrees = parseFloat(sprite.style.getPropertyValue('--amr-lean')) || 0
+    if (Math.abs(degrees) < 4) return
+    directions.add(Math.sign(degrees))
+    pass('tilt')
+    const chip = test.querySelector('[data-check="tilt"]')
+    const caption = directions.size === 2 ? 'Both ways ✓' : degrees < 0 ? 'Left ✓' : 'Right ✓'
+    if (chip.textContent !== caption) chip.textContent = caption
   }
   new MutationObserver(observeLean).observe(sprite,{attributes:true,attributeFilter:['style']})
   return {changeStyle,offerTilt}

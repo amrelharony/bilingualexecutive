@@ -9,8 +9,8 @@ document.addEventListener('alpine:init', () => {
         // Companion case study: DBS Bank's RED Program (Rules, E-forms, Disjointed processes)
         // — middle managers are rewarded for KILLING stupid rules, not enforcing them.
 
-        // Self-assessment: how much of each Old Way still describes the user today?
-        // 1 = "I'm fully in the New Way", 5 = "I'm completely the Old Way".
+        // Self-assessment, 1-5 each. A high timeApproving is the Old Way.
+        // A high number on the other four is the New Way.
         snapshot: {
             timeApproving:   3, // % of week spent signing off other people's work
             rulesAuthored:   3, // # of automated rules / playbooks I personally authored last quarter
@@ -78,7 +78,8 @@ document.addEventListener('alpine:init', () => {
             // Aggregate New-Way score: each axis 1-5 → total 5-25.
             // We weight DBS-style "rules killed" the same as the three canonical shifts because the book
             // is explicit that incentivising rule-destruction is the load-bearing move.
-            const total = s.timeApproving + s.rulesAuthored + s.blockersRemoved + s.translation + s.redKilled;
+            // Time spent approving is an Old Way habit, so it counts in reverse.
+            const total = (6 - s.timeApproving) + s.rulesAuthored + s.blockersRemoved + s.translation + s.redKilled;
 
             // Per-shift readiness based on the relevant snapshot axes.
             const designerScore        = Math.round(((6 - s.timeApproving) + s.rulesAuthored) / 2 * 20); // 20-100

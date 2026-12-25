@@ -72,3 +72,11 @@ html[data-theme] #amr-chat{
 }
 #amr-chat:has(.mascot-input:disabled) .amr-jump,
 #amr-chat.amr-compact:has(.amr-talk:not([hidden]) .amr-talk-intro:not([hidden])) .amr-jump { display:none }
+/* On screen each page scrolls inside a fixed window. Paper takes the whole page. */
+@media print {
+  /* An open panel is fixed and would repeat on every sheet, so the page behind it stays one screen long. */
+  html:not(:has(dialog[open])), html:not(:has(dialog[open])) body { display:block!important; height:auto!important; overflow:visible!important }
+  html:not(:has(dialog[open])) :is(.app-shell, #app-content, #landing-page, .tool-overlay, .tool-flow-frame, .chapter-detail) { position:static!important; display:block; height:auto!important; overflow:visible!important }
+  html:not(:has(dialog[open])) :is(.companion-bar, .section-nav, .tool-return-bar, .app-options, #amr-page-companion) { display:none!important }
+  .volume, .outline-chapters > li { break-inside:avoid }
+}

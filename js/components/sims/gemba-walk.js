@@ -194,7 +194,8 @@ document.addEventListener('alpine:init', () => {
             let trustChange = q.baseTrust;
 
             // Trust > 60: good questions reveal more (high trust bonus)
-            if (this.metrics.trust > 60 && q.quality === 'good' && q.highTrustBonus) {
+            const highTrustBonus = this.metrics.trust > 60 && q.quality === 'good' && !!q.highTrustBonus;
+            if (highTrustBonus) {
                 insightGain += 10;
                 trustChange += 3;
             }
@@ -224,7 +225,7 @@ document.addEventListener('alpine:init', () => {
                 revealedHidden: q.quality === 'good',
                 hiddenIssue: q.quality === 'good' ? this.currentDept.hidden : null,
                 wasBonus: q.quality === 'bonus',
-                highTrustBonus: (this.metrics.trust > 60 && q.quality === 'good' && q.highTrustBonus) ? true : false,
+                highTrustBonus,
                 compoundInsight: this.metrics.compoundInsight,
                 message: `${this.currentDept.name}: "${q.text.substring(0, 60)}..." (${q.quality}) -- Insight +${insightGain}, Trust ${trustChange >= 0 ? '+' : ''}${trustChange}`
             });

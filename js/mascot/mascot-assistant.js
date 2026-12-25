@@ -738,6 +738,15 @@
   window.visualViewport?.addEventListener('resize', updateViewport);
   window.visualViewport?.addEventListener('scroll', updateViewport);
 
+  // Lay a message out in its own language. An English answer to an Arabic
+  // question still reads left to right.
+  function setDirection(message) {
+    const text = message.textContent;
+    const arabic = /^[^a-z\u0600-\u06ff]*[\u0600-\u06ff]/i.test(text) || window.AmrCharacter?.language?.(text) === 'ar-EG';
+    if (arabic) { message.dir = 'rtl'; message.lang = 'ar'; }
+    else { message.removeAttribute('dir'); message.removeAttribute('lang'); }
+  }
+
   function appendMessage(speaker, text, toolTurn = Boolean(context.tool)) {
     const message = document.createElement('div');
     message.className = 'mascot-msg mascot-msg-' + speaker;
@@ -745,6 +754,7 @@
     message.setAttribute('aria-label', speaker === 'user' ? 'You' : 'Amr');
     if (toolTurn) message.dataset.amrToolTurn = '';
     message.textContent = text;
+    setDirection(message);
     thread.appendChild(message);
     return message;
   }
@@ -1637,7 +1647,7 @@
       const guide = document.querySelector('[x-show="currentTab === \'' + CSS.escape(tool.id) + '\'"]')
         ?.querySelector('.radar-result-note, .forge-results .forge-field-guide');
       const copy = guide?.innerText?.replace(/^Reading your result\s*/i, '').trim() || outcome.nextStep;
-      return (outcome.preview ? 'Preview only. ' : '') + outcome.caption + '. ' + (copy || 'Review the inputs that contributed to this result.');
+      return (outcome.preview ? 'Preview only. ' : '') + outcome.caption.replace(/\.$/, '') + '. ' + (copy || 'Review the inputs that contributed to this result.');
     }
     // A default form may show the last task from this tool until the reader selects a task.
     const scope = outcome.recallScope === 'tool' ? 'This refers to the last task you completed in ' + tool.label + '. ' : '';
@@ -1790,7 +1800,6 @@
     if (answer) {
       if (context.outcome && resultIntent(question) === 'explain' && !dialogue.arabic(question)) return explainResult(answer, focusReply);
       const reply = appendMessage('bot', answer);
-      if(dialogue.arabic(question)){reply.dir='rtl';reply.lang='ar';}
       labelAnswer(reply, context.tool?.label || (dialogue.arabic(question)?'دليل الكتاب':'Amr · On this device'));
       initialPrompts();
       if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
@@ -1843,6 +1852,7 @@
       response.write(text);
       const follow = atEnd();
       reply.textContent = text;
+      setDirection(reply);
       if (mode === 'ask') revealReply(reply, follow);
     }, (answer, result, info) => {
       if(controller.signal.aborted) return;
@@ -1853,11 +1863,11 @@
       if(info.source==='kb') {
         clearTimeout(retryTimer);
         retryTimer=setTimeout(updateSend,8100);
-        if(dialogue.arabic(question)){reply.dir='rtl';reply.lang='ar';}
       }
       const follow = atEnd();
       // Only the bundled book entries include trusted HTML. Remote answers are escaped before formatting.
       reply.innerHTML = info.source === 'kb' ? answer : renderText(answer);
+      setDirection(reply);
       labelAnswer(reply, info.source === 'kb' ? (dialogue.arabic(question)?'عمرو · الدليل المحلي':'Amr · Built-in book guide') : 'Amr');
       if (mode === 'ask') {
         if (submittedContext !== context.key || context.outcome) initialPrompts();
@@ -1878,6 +1888,7 @@
       reply.textContent = error?.message === 'rate_limited'
         ? 'The chat limit has been reached. Please try again later.'
         : 'Amr couldn’t finish that answer. Please try your question again.';
+      setDirection(reply);
       if (mode === 'ask' && (submittedContext !== context.key || context.outcome)) initialPrompts();
       if (mode === 'ask' && submittedContext === context.key) action('Edit my question', 'pen', () => {
         if (!input.value.trim()) input.value = question;
@@ -2602,8 +2613,8 @@
     // Bold: **text** → <strong>
     escaped = escaped.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
-    // Italic: *text* → <em>
-    escaped = escaped.replace(/(?<!\*)\*([^*\n]+?)\*(?!\*)/g, '<em>$1</em>');
+    // Italic: *text* → <em>. 5 * 3 * 2 and 5*3*2 stay multiplications.
+    escaped = escaped.replace(/(?<![*\w])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![*\w])/g, '<em>$1</em>');
 
     // Links: [text](url) → <a>. Only allow safe schemes (block javascript:/data:
     // /vbscript:) and neutralise quotes so a model-supplied url can't break out of
@@ -2622,12 +2633,13 @@
       return '<ul>' + items + '</ul>';
     });
 
-    // Ordered lists: lines starting with 1. 2. etc
+    // Ordered lists: lines starting with 1. 2. etc. Blank lines split a list, so
+    // each part continues from its own first number.
     escaped = escaped.replace(/(?:^|\n)((?:\d+\. .+\n?)+)/g, function(_, block) {
       var items = block.trim().split('\n').map(function(line) {
         return '<li>' + line.replace(/^\d+\. /, '') + '</li>';
       }).join('');
-      return '<ol>' + items + '</ol>';
+      return '<ol start="' + parseInt(block, 10) + '">' + items + '</ol>';
     });
 
     // Line breaks (but not inside pre blocks)

@@ -65,7 +65,7 @@ html[data-amr-theme="dark"] [data-amr-network] {
 [data-amr-network] :is(a,button):focus-visible {outline:3px solid var(--ae-accent);outline-offset:1px;border-radius:6px}
 [data-amr-network] svg { display:block; flex:none }
 [data-amr-network] .ae-brand { gap:10px; color:var(--ae-ink); margin-right:auto; white-space:nowrap }
-[data-amr-network] .ae-brand span { font:700 23px/1.15 Georgia,"Times New Roman",serif; letter-spacing:-.045em }
+[data-amr-network] .ae-brand span { font:700 23px/1.15 Georgia,"Times New Roman",serif; letter-spacing:-.045em; overflow-x:clip; text-overflow:ellipsis }
 [data-amr-network] .ae-links { display:flex; align-items:stretch; flex-wrap:nowrap; height:100%; gap:clamp(16px,2.45vw,34px); margin-right:6px }
 [data-amr-network] .ae-links a { color:var(--ae-muted); font-size:14px; font-weight:600; white-space:nowrap }
 [data-amr-network] .ae-links a:is(:hover,[aria-current]) { color:var(--ae-accent) }

@@ -13,8 +13,7 @@ document.addEventListener('alpine:init', () => {
 
         addMember() {
             if (this.members.length >= 6) return;
-            const n = this.members.length + 1;
-            this.members.push({ name: 'Member ' + n, depth: 5, breadth: { business: 3, tech: 3, data: 3, leadership: 3 } });
+            this.members.push({ name: window.RadarRows.next(this.members, 'Member'), depth: 5, breadth: { business: 3, tech: 3, data: 3, leadership: 3 } });
         },
 
         removeMember(index) {

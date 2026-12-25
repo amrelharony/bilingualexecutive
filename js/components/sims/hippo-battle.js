@@ -147,8 +147,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            this.round++;
-            if (this.round >= this.scenarios.length) this.endGame();
+            this.round++; // nextRound() ends the game, so the last reaction is shown too
         },
 
         nextRound() { this.loadRound(); },
@@ -161,10 +160,12 @@ document.addEventListener('alpine:init', () => {
             if (di > 70 && pc > 30) {
                 this.outcome = { archetype: 'Data Champion', summary: 'You changed minds AND kept your allies. The rarest outcome in corporate life.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You proved that data literacy is about knowing when to push, when to frame as risk, and when to let precedent speak.`, color: 'green' };
                 won = true;
-            } else if (di >= 40 && di <= 70 && pc > 60) {
+            } else if (di >= 40 && di <= 70 && pc > 30) {
                 this.outcome = { archetype: 'Political Navigator', summary: 'Everyone likes you, but the data did not fully win.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You played it safe. The HiPPOs still run the show. Sometimes you have to risk comfort for truth.`, color: 'yellow' };
             } else if (di > 70 && pc <= 30) {
                 this.outcome = { archetype: 'Pyrrhic Victor', summary: 'The data won, but at what cost? Your influence is spent.', detail: `Data Influence: ${di}, Political Capital: ${pc}. You won these battles but may not survive the next one. Sustainable advocacy requires building coalitions.`, color: 'yellow' };
+            } else if (di >= 40) {
+                this.outcome = { archetype: 'Pyrrhic Victor', summary: 'The data gained ground, but it used up your political capital.', detail: `Data Influence: ${di}, Political Capital: ${pc}. Some minds moved, but few allies are left for the next round. Sustainable advocacy requires building coalitions.`, color: 'yellow' };
             } else {
                 this.outcome = { archetype: 'The Wallflower', summary: 'Neither data nor politics moved. You were present but not impactful.', detail: `Data Influence: ${di}, Political Capital: ${pc}. The HiPPOs barely noticed you. Impact requires both courage and strategy.`, color: 'red' };
             }

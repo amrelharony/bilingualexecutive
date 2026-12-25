@@ -262,6 +262,7 @@ TONE: Urgent but methodical. Think military mission briefing meets management co
 
         reset() {
             this.clearReport();
+            window.StorageHelpers?.clear('forge_turnaround');
             this.inputs = { painPoint: '', budget: 500000, teamSize: 10, execSupport: 3 };
         }
     }));

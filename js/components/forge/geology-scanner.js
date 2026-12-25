@@ -179,7 +179,7 @@
             const r = this.result;
 
             const stackLines = r.roadmap.map((l, idx) =>
-                `${idx + 1}. **${l.layer}** | Age: ${l.age}yr | Voltage: ${l.voltage} | Rung ${l.rung} (${l.rungName}): ${l.action}`
+                `${idx + 1}. **${l.layer}** | Age: ${l.age}yr | Voltage: ${l.voltage} | Criticality: ${r.stack[idx].criticality}/10 | Rung ${l.rung} (${l.rungName}): ${l.action}`
             ).join('\n');
 
             const hopLines = r.hops.map(h =>

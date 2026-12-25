@@ -129,14 +129,14 @@ document.addEventListener('alpine:init', () => {
                 if (window.ChartHelpers) {
                     this.chartInstances.aggregate = window.ChartHelpers.renderRadarChart(
                         'factsAggRadarChart', radarLabels, radarValues, [4.5, 4.5, 4.5, 4.5, 4.5],
-                        this.chartInstances.aggregate, { title: 'Aggregate FACTS vs Target (4.5)' }
+                        this.chartInstances.aggregate, { title: 'Aggregate FACTS vs Target (4.5)', benchmarkLabel: 'Target 4.5' }
                     );
                     analyzed.forEach((uc, i) => {
                         const canvasId = 'factsUC' + i + 'RadarChart';
                         const ucValues = this.dimensions.map(d => uc.scores[d]);
                         this.chartInstances['uc' + i] = window.ChartHelpers.renderRadarChart(
                             canvasId, radarLabels, ucValues, radarValues,
-                            this.chartInstances['uc' + i], { title: uc.name }
+                            this.chartInstances['uc' + i], { title: uc.name, benchmarkLabel: 'Average of your use cases' }
                         );
                     });
                 }

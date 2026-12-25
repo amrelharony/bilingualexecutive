@@ -39,9 +39,46 @@ document.addEventListener('alpine:init', () => {
 
     function detectDevice() {
         const ua = navigator.userAgent;
-        if (/Mobi|Android/i.test(ua)) return 'mobile';
-        if (/Tablet|iPad/i.test(ua)) return 'tablet';
+        // Current iPads call themselves Macintosh. Android tablets leave out "Mobile".
+        if (/Tablet|iPad/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ||
+            (/Android/i.test(ua) && !/Mobi/i.test(ua))) return 'tablet';
+        if (/Mobi/i.test(ua)) return 'mobile';
         return 'desktop';
+    }
+
+    // The delete token stays private in the database, so every read names its columns.
+    const ENTRY_COLUMNS = 'id,user_id,display_name,avatar_color,rank_title,message,sentiment,parent_id,device_type,is_pinned,created_at';
+    const REACTION_COLUMNS = 'id,entry_id,user_id,emoji,created_at';
+    const getDeleteToken = () => window.browserSecret.get('bilingual_guestbook_key');
+
+    // Only the browser that wrote a message or reaction holds its token.
+    async function removeRow(sb, table, id) {
+        const { data, error } = await sb.rpc('guestbook_delete', { p_id: id, p_token: getDeleteToken() });
+        if (error?.code === 'PGRST202') {
+            // The database update that adds the function has not been run yet.
+            const direct = await sb.from(table).delete().eq('id', id).eq('user_id', getDeviceId());
+            if (direct.error) throw direct.error;
+        } else if (error) throw error;
+        else if (!data) {
+            // False also comes back when the row is already gone, for example after a double click.
+            const left = await sb.from(table).select('id').eq('id', id);
+            if (left.error || left.data.length) throw left.error || new Error('Not removed');
+        }
+    }
+
+    function postProblem(error) {
+        const reason = error?.message || '';
+        switch (error?.code) {
+            case '54000':
+                if (/daily/i.test(reason)) return 'You have reached the limit of 30 messages a day. Please come back tomorrow.';
+                if (/lifetime/i.test(reason)) return 'You have reached the limit of messages for one person.';
+                if (/busy/i.test(reason)) return 'The guestbook is busy right now. Please try again in a minute.';
+                return 'Please wait a few seconds before you post again.';
+            case '23505': return 'You already posted this message. Please write something new.';
+            case '23503': return 'That message was deleted, so it cannot take a reply.';
+            case '42501': return 'The guestbook is not taking messages right now. Please try again later.';
+            default: return 'Your message was not posted. Check your connection and try again.';
+        }
     }
 
     Alpine.store('guestbook', {
@@ -65,6 +102,8 @@ document.addEventListener('alpine:init', () => {
         sortBy: 'newest',
         searchQuery: '',
         lastPostTime: 0,
+        _now: Date.now(),
+        _posting: false,
         _initialized: false,
         _channel: null,
         _reactChannel: null,
@@ -102,7 +141,7 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 let query = sb.from('guestbook_entries')
-                    .select('*')
+                    .select(ENTRY_COLUMNS)
                     .is('parent_id', null);
 
                 if (this.filter === 'pinned') query = query.eq('is_pinned', true);
@@ -170,7 +209,7 @@ document.addEventListener('alpine:init', () => {
             if (!sb) return;
             try {
                 const { data } = await sb.from('guestbook_entries')
-                    .select('*')
+                    .select(ENTRY_COLUMNS)
                     .in('parent_id', parentIds)
                     .order('created_at', { ascending: true });
                 if (data) {
@@ -192,16 +231,9 @@ document.addEventListener('alpine:init', () => {
             if (!sb) return;
             try {
                 const { data } = await sb.from('guestbook_reactions')
-                    .select('*')
+                    .select(REACTION_COLUMNS)
                     .in('entry_id', entryIds);
-                if (data) {
-                    data.forEach(r => {
-                        if (!this.reactions[r.entry_id]) this.reactions[r.entry_id] = [];
-                        if (!this.reactions[r.entry_id].find(x => x.id === r.id)) {
-                            this.reactions[r.entry_id].push(r);
-                        }
-                    });
-                }
+                if (data) entryIds.forEach(id => { this.reactions[id] = data.filter(r => r.entry_id === id); });
             } catch (_) {}
         },
 
@@ -209,15 +241,21 @@ document.addEventListener('alpine:init', () => {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                const { data } = await sb.from('guestbook_stats').select('*').single();
-                if (data) this.stats = data;
+                // The view has no count for today. Ask for entries since the reader's own midnight.
+                const midnight = new Date();
+                midnight.setHours(0, 0, 0, 0);
+                const [{ data }, today] = await Promise.all([
+                    sb.from('guestbook_stats').select('*').single(),
+                    sb.from('guestbook_entries').select('id', { count: 'exact', head: true }).gte('created_at', midnight.toISOString())
+                ]);
+                if (data) this.stats = { ...data, today_entries: today.count || 0 };
             } catch (_) {}
         },
 
         // ── Post Entry ─────────────────────────────────────────────────
         async postEntry() {
             const msg = (this.newMessage || '').trim();
-            if (!msg) return;
+            if (!msg || this._posting) return;
             if (msg.length > 500) return;
 
             if (Date.now() - this.lastPostTime < RATE_LIMIT_MS) return;
@@ -229,9 +267,10 @@ document.addEventListener('alpine:init', () => {
             }
 
             const sb = Alpine.store('app')?.supabase;
-            if (!sb) return;
+            if (!sb) { window._toast?.('Guestbook is unavailable. Check your connection and retry.', 'error'); return; }
 
             const gam = Alpine.store('gamification');
+            const parentId = this.replyingTo || null;
             const payload = {
                 user_id: getDeviceId(),
                 display_name: gam?.displayName || 'Executive',
@@ -239,34 +278,56 @@ document.addEventListener('alpine:init', () => {
                 rank_title: gam?.rank?.title || 'Intern',
                 message: msg,
                 sentiment: this._analyzeSentiment(msg),
-                parent_id: this.replyingTo || null,
+                parent_id: parentId,
                 device_type: detectDevice(),
+                delete_token: getDeleteToken(),
             };
 
-            const wasReply = !!this.replyingTo;
+            this._posting = true;
             try {
                 const { error } = await sb.from('guestbook_entries').insert(payload);
                 if (error) throw error;
                 this.newMessage = '';
                 this.replyingTo = null;
-                this.lastPostTime = Date.now();
+                this._startWait();
                 gam?.trackAction?.('Guestbook post');
-                if (!wasReply) await this.fetchEntries();
+                // A reply joins its message in place, wherever the reader has scrolled to.
+                if (parentId) await this._fetchReplies([parentId]);
+                else await this.fetchEntries();
                 this.fetchStats();
-            } catch (_) {}
+            } catch (e) {
+                window._toast?.(postProblem(e), 'error');
+            } finally {
+                this._posting = false;
+            }
+        },
+
+        // Alpine cannot see the clock move, so the countdown writes the time to a field.
+        _startWait() {
+            this.lastPostTime = this._now = Date.now();
+            const timer = setInterval(() => {
+                this._now = Date.now();
+                if (!this.isRateLimited) clearInterval(timer);
+            }, 1000);
         },
 
         async deleteEntry(entryId) {
             const sb = Alpine.store('app')?.supabase;
             if (!sb) return;
             try {
-                await sb.from('guestbook_entries')
-                    .delete()
-                    .eq('id', entryId)
-                    .eq('user_id', getDeviceId());
-                this.entries = this.entries.filter(e => e.id !== entryId);
+                await removeRow(sb, 'guestbook_entries', entryId);
+                this._dropEntry(entryId);
                 this.fetchStats();
-            } catch (_) {}
+            } catch (_) {
+                window._toast?.('Your message was not deleted. Please try again.', 'error');
+            }
+        },
+
+        _dropEntry(entryId) {
+            this.entries = this.entries.filter(e => e.id !== entryId);
+            this.entries.forEach(e => {
+                if (e._replies) e._replies = e._replies.filter(r => r.id !== entryId);
+            });
         },
 
         // ── Reactions ──────────────────────────────────────────────────
@@ -278,19 +339,22 @@ document.addEventListener('alpine:init', () => {
 
             try {
                 if (existing) {
-                    await sb.from('guestbook_reactions').delete().eq('id', existing.id);
+                    await removeRow(sb, 'guestbook_reactions', existing.id);
                     this.reactions[entryId] = (this.reactions[entryId] || []).filter(r => r.id !== existing.id);
                 } else {
-                    const { data } = await sb.from('guestbook_reactions')
-                        .insert({ entry_id: entryId, user_id: userId, emoji })
-                        .select()
+                    const { data, error } = await sb.from('guestbook_reactions')
+                        .insert({ entry_id: entryId, user_id: userId, emoji, delete_token: getDeleteToken() })
+                        .select(REACTION_COLUMNS)
                         .single();
-                    if (data) {
-                        if (!this.reactions[entryId]) this.reactions[entryId] = [];
-                        this.reactions[entryId].push(data);
-                    }
+                    if (error?.code === '23505') return; // A double click: the first one already saved it.
+                    if (error) throw error;
+                    if (!this.reactions[entryId]) this.reactions[entryId] = [];
+                    // Realtime can deliver the same reaction before this reply does.
+                    if (!this.reactions[entryId].find(r => r.id === data.id)) this.reactions[entryId].push(data);
                 }
-            } catch (_) {}
+            } catch (_) {
+                window._toast?.('Your reaction was not saved. Please try again.', 'error');
+            }
         },
 
         getReactionCount(entryId, emoji) {
@@ -345,18 +409,15 @@ document.addEventListener('alpine:init', () => {
                                 this.entries.unshift(entry);
                             }
                         }
-                        this.stats.total_entries = (this.stats.total_entries || 0) + 1;
-                        this.stats.today_entries = (this.stats.today_entries || 0) + 1;
+                        this.fetchStats();
                     }
                 )
                 .on('postgres_changes',
                     { event: 'DELETE', schema: 'public', table: 'guestbook_entries' },
                     (payload) => {
                         if (!payload.old) return;
-                        this.entries = this.entries.filter(e => e.id !== payload.old.id);
-                        this.entries.forEach(e => {
-                            if (e._replies) e._replies = e._replies.filter(r => r.id !== payload.old.id);
-                        });
+                        this._dropEntry(payload.old.id);
+                        this.fetchStats();
                     }
                 )
                 .subscribe();
@@ -372,9 +433,9 @@ document.addEventListener('alpine:init', () => {
                                 this.reactions[r.entry_id].push(r);
                             }
                         } else if (payload.eventType === 'DELETE' && payload.old) {
-                            const r = payload.old;
-                            if (this.reactions[r.entry_id]) {
-                                this.reactions[r.entry_id] = this.reactions[r.entry_id].filter(x => x.id !== r.id);
+                            // A delete carries only the row ID, not the entry it belonged to.
+                            for (const id in this.reactions) {
+                                this.reactions[id] = this.reactions[id].filter(x => x.id !== payload.old.id);
                             }
                         }
                     }
@@ -421,11 +482,11 @@ document.addEventListener('alpine:init', () => {
         },
 
         get isRateLimited() {
-            return Date.now() - this.lastPostTime < RATE_LIMIT_MS;
+            return this._now - this.lastPostTime < RATE_LIMIT_MS;
         },
 
         get rateLimitRemaining() {
-            const remaining = Math.ceil((RATE_LIMIT_MS - (Date.now() - this.lastPostTime)) / 1000);
+            const remaining = Math.ceil((RATE_LIMIT_MS - (this._now - this.lastPostTime)) / 1000);
             return Math.max(0, remaining);
         },
 

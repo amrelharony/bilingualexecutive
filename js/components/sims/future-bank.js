@@ -103,6 +103,13 @@ document.addEventListener('alpine:init', () => {
             }, 1500);
         },
 
+        abort() {
+            clearInterval(this.timer);
+            this.isPlaying = false;
+            this.activeEvent = null;
+            this.activeScenario = null;
+        },
+
         triggerEvent(year) {
             clearInterval(this.timer); // Pause Time
             if (!this.events[year]) return;
@@ -142,8 +149,8 @@ document.addEventListener('alpine:init', () => {
 
             this.metrics.profit = Math.round(this.metrics.profit * growth);
             
-            // Efficiency Drifts
-            this.metrics.efficiency = Math.max(30, this.metrics.efficiency + (s.efficiencyGain * 100));
+            // Efficiency Drifts (cost/income ratio: a gain lowers it)
+            this.metrics.efficiency = Math.max(30, this.metrics.efficiency - (s.efficiencyGain * 100));
             
             // Tech Debt Drifts (Fortress rots, others improve slightly)
             if (s.id === 'fortress') this.metrics.techDebt += 5;

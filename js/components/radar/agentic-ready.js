@@ -99,14 +99,14 @@ document.addEventListener('alpine:init', () => {
                 bottleneckPillar, riskAreas,
                 nextTier, nextTierGap, prerequisitesNeeded,
                 eligibleTier, allAbove3, allAbove4,
-                minPillar
+                minPillar, chartTarget
             };
 
             this.$nextTick(() => {
                 if (window.ChartHelpers) {
                     this.chartInstance = window.ChartHelpers.renderRadarChart(
                         'agenticRadarChart', radarLabels, radarValues, radarLabels.map(() => chartTarget), this.chartInstance,
-                        { title: 'Agentic Readiness by Pillar (target ' + chartTarget.toFixed(1) + ')' }
+                        { benchmarkLabel: 'Target ' + chartTarget.toFixed(1) }
                     );
                 }
             });
@@ -154,7 +154,7 @@ ${riskDetail}
 ${prereqDetail}
 
 ## YOUR MISSION
-1. **Prerequisite Analysis:** The system enforces that Autonomous requires ALL pillars >= 4, Augmented requires ALL >= 3. Current state: ${r.allAbove4 ? 'all above 4' : r.allAbove3 ? 'all above 3 but not all above 4' : 'some pillars below 3'}. Explain why this prerequisite chain exists and what happens when organizations skip levels.
+1. **Prerequisite Analysis:** The system enforces that Autonomous requires ALL pillars >= 4.5, Augmented requires ALL >= 3. Current state: ${r.minPillar >= 4.5 ? 'all at 4.5 or above' : r.allAbove3 ? 'all at 3 or above but not all at 4.5' : 'some pillars below 3'}. Explain why this prerequisite chain exists and what happens when organizations skip levels.
 2. **Bottleneck Resolution:** ${r.bottleneckPillar} at ${r.pillarScores[r.bottleneckPillar]}/5 caps entire readiness. Provide 3 specific investments to raise this pillar by 1 point within 60 days.
 3. **Safe Use Cases:** For the "${r.currentTier}" tier, recommend 3 specific agentic AI use cases that are safe and high-value to deploy NOW in banking.
 4. **Upgrade Roadmap:** Phased 90-day plan to advance from "${r.currentTier}" to "${r.nextTier || 'Autonomous'}". Include pillar-specific milestones.

@@ -251,8 +251,34 @@
         }
     };
 
+    // ─────────────────────────────────────────────────────────────
+    // browserSecret — visitors have no account. A random secret kept in this
+    // browser proves that a guestbook message or a team score is theirs. No
+    // visitor can read it back from the database. Where storage is blocked it
+    // lasts until the page closes.
+    // ─────────────────────────────────────────────────────────────
+    var secrets = {};
+    var browserSecret = {
+        get: function (key) {
+            var secret = safeStorage.get(key) || secrets[key];
+            if (!/^[0-9a-f]{32}$/.test(secret || '')) {
+                secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+                    return byte.toString(16).padStart(2, '0');
+                }).join('');
+                safeStorage.set(key, secret);
+            }
+            secrets[key] = secret;
+            return secret;
+        },
+        forget: function (key) {
+            delete secrets[key];
+            safeStorage.remove(key);
+        }
+    };
+
     // Expose globally
     window.safeStorage = safeStorage;
+    window.browserSecret = browserSecret;
     // Handle denied site storage separately from a full storage quota.
     try { window.localStorage.getItem('bilingual_theme'); }
     catch (error) {

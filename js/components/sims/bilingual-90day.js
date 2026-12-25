@@ -29,9 +29,9 @@ document.addEventListener('alpine:init', () => {
             null,
             { num: 1, title: 'Days 1–30: AUDIT (Listen & Diagnose)', desc: 'Map the territory before you draw lines.',
               actions: [
-                { key: 'gembaWalkCount', label: 'Gemba Walk #1 (sit with Customer Service)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
-                { key: 'gembaWalkCount', label: 'Gemba Walk #2 (sit with Developer)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
-                { key: 'gembaWalkCount', label: 'Gemba Walk #3 (visit Excel Factory)', effects: { credibility: 5, signalQuality: 12 }, increment: true },
+                { key: 'gembaService', label: 'Gemba Walk #1 (sit with Customer Service)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
+                { key: 'gembaDeveloper', label: 'Gemba Walk #2 (sit with Developer)', effects: { credibility: 5, signalQuality: 8 }, increment: true },
+                { key: 'gembaExcel', label: 'Gemba Walk #3 (visit Excel Factory)', effects: { credibility: 5, signalQuality: 12 }, increment: true },
                 { key: 'reverseMentorFound', label: 'Find Reverse Mentor (junior data scientist)', effects: { signalQuality: 12, politicalCapital: -3 } },
                 { key: 'greenLightAuditDone', label: 'Green Light Audit — pull 3 status reports, call the Tech Lead', effects: { credibility: 10, signalQuality: 15 } },
                 { key: 'clayLayerMapped', label: 'Map the Clay Layer (Gatekeepers vs Enablers)', effects: { politicalCapital: 8, signalQuality: 10 } }
@@ -64,14 +64,13 @@ document.addEventListener('alpine:init', () => {
         get currentPhaseDef() { return this.phaseDefs[this.phase]; },
 
         canTakeAction(action) {
-            if (action.increment) return this.rituals[action.key] < 3;
-            return !this.rituals[action.key];
+            return !this.rituals[action.key]; // each step is taken once, each walk included
         },
 
         takeAction(action) {
             if (!this.canTakeAction(action)) return;
-            if (action.increment) this.rituals[action.key]++;
-            else this.rituals[action.key] = true;
+            this.rituals[action.key] = true;
+            if (action.increment) this.rituals.gembaWalkCount++;
             Object.keys(action.effects || {}).forEach(k => {
                 this.metrics[k] = Math.max(0, Math.min(100, this.metrics[k] + action.effects[k]));
             });
@@ -99,7 +98,8 @@ document.addEventListener('alpine:init', () => {
                 verdict = 'CREDIBLE — STILL BUILDING';
                 verdictColor = 'text-yellow-400';
                 verdictDetail = 'Solid first 90 days, but you skipped a ritual. Read Ch.8 again on which step you under-invested in.';
-            } else if (totalScore >= 35) {
+            } else if (r.gembaWalkCount || r.reverseMentorFound || r.greenLightAuditDone || r.clayLayerMapped ||
+                r.demoDayHeld || r.zombieKilled || r.bubbleNegotiated) {
                 verdict = 'STUCK IN AUDIT MODE';
                 verdictColor = 'text-orange-400';
                 verdictDetail = 'You over-listened and under-shipped. The "State of the Nation" memo is not enough — the org needs working software by Day 90.';
@@ -111,6 +111,7 @@ document.addEventListener('alpine:init', () => {
 
             this.outcome = { metrics: { ...m }, rituals: { ...r }, totalScore, ritualsHit, verdict, verdictColor, verdictDetail };
             if (window.StorageHelpers) window.StorageHelpers.save('bilingual90day', { totalScore, verdict }, 10);
+            Alpine.store('gamification')?.trackGameComplete?.(verdictColor === 'text-green-400');
         },
 
         reset() { this.active = false; this.gameOver = false; this.outcome = null; this.phase = 0; },

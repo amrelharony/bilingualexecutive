@@ -38,9 +38,10 @@ document.addEventListener('alpine:init', () => {
         },
 
         runMath() {
-            const totalWork = this.steps.reduce((acc, s) => acc + parseFloat(s.work), 0);
-            const totalWait = this.steps.reduce((acc, s) => acc + parseFloat(s.wait), 0);
-            const totalLeadTime = totalWork + totalWait;
+            const tidy = n => Number(n.toFixed(6)); // 0.1 + 0.2 shows as 0.3
+            const totalWork = tidy(this.steps.reduce((acc, s) => acc + parseFloat(s.work), 0));
+            const totalWait = tidy(this.steps.reduce((acc, s) => acc + parseFloat(s.wait), 0));
+            const totalLeadTime = tidy(totalWork + totalWait);
 
             // 1. Flow Efficiency Ratio
             // Formula: (Value Add Time / Total Lead Time) * 100

@@ -6,6 +6,7 @@
     const valid=s=>Object.hasOwn(names,s);
     const target=()=>new URL(location.href).searchParams.get('section');
     const layer=()=>history.state?.bookLayer;
+    const panels=['guestbook','presence'];
     function saveFilters(a) {
         if (a.viewMode!=='tools'||a.currentTab!=='dashboard'||location.hash||a.vipTerminal.active) return;
         const state={...history.state,bookDirectory:{group:a.currentGroup,query:String(a.toolQuery).slice(0,120),filter:a.toolFilter}};
@@ -25,7 +26,8 @@
     function move(a,section,opts={}) {
         if (opts.restoring || !valid(section) || location.hash) return;
         const url=new URL(location.href);
-        if (section==='ebook') url.searchParams.delete('section');
+        // A challenge link that names no section opens the audit, so Book is named beside one.
+        if (section==='ebook' && !url.searchParams.has('challenger')) url.searchParams.delete('section');
         else url.searchParams.set('section',section);
         url.searchParams.delete('welcome');
         const replace=opts.replace||layer()||current(a)===section||history.state?.bookChapter;
@@ -86,7 +88,7 @@
         });
     }
     function opened(name,extra={}) {
-        if(location.hash||layer()===name||history.state?.bookOverlay)return;
+        if((location.hash&&!panels.includes(name))||layer()===name||history.state?.bookOverlay)return;
         if (!layer()) {
             const a=window.Alpine?.$data(document.querySelector('.app-shell'));
             if(a && !a.activeChapterId) history.replaceState({...history.state,
@@ -97,6 +99,13 @@
     }
     function close(name) {
         if(layer()===name) history.back();
+    }
+    // The home page keeps its own entry. Behind it, Book 1 waits on its first page.
+    function showHome(a) {
+        a.navigateToSection('ebook',{restoring:true});
+        window.isSeriesHome=a.showLanding=true;
+        title(a);
+        a.$nextTick(()=>requestAnimationFrame(()=>document.querySelector('.welcome-enter')?.focus({preventScroll:true})));
     }
     function install(a) {
         if(layer()) {
@@ -110,10 +119,16 @@
             if(!v) close('vip');
         });
         a.$watch('$store.gamification.showProfile',v=>v?opened('profile'):close('profile'));
+        for(const panel of panels) a.$watch('$store.'+panel+'.showPanel',v=>v?opened(panel):close(panel));
         window.addEventListener('popstate',e=>{
+            // These panels open over any page, a tool included, so they come first.
+            for(const panel of panels){
+                const store=Alpine.store(panel),open=e.state?.bookLayer===panel;
+                if(store&&store.showPanel!==open)store.showPanel=open;
+            }
             // A cross-collection jump may change the query and hash together.
             // Browsers need not dispatch hashchange for that traversal.
-            if (a.toolRouteId && location.hash.startsWith('#tool/') &&
+            if ((a.toolRouteId || a.showLanding) && location.hash.startsWith('#tool/') &&
                 location.hash!=='#tool/'+a.toolRouteId && !e.state?.bookOverlay) {
                 a.syncToolLocation();
                 return;
@@ -125,7 +140,9 @@
                     a.dismissVipPrompt();
                 return;
             }
-            if(location.hash||e.state?.bookOverlay||e.state?.bookPracticeReturn)return;
+            const fromHome=a.showLanding&&window.isSeriesHome&&!location.hash&&!e.state?.bookHome;
+            if(fromHome)window.isSeriesHome=a.showLanding=false;
+            if(location.hash||e.state?.bookOverlay)return;
             const key=e.state?.bookLayer;
             const dialog=document.querySelector('.tool-finder');
             if(dialog?.open&&key!=='finder')dialog.close();
@@ -135,9 +152,18 @@
             if(key==='profile')profile.showProfile=true;
             if(key==='finder'&&!dialog.open)window.dispatchEvent(new CustomEvent('open-tool-finder'));
             if(key==='vip'&&!a.vipTerminal.active&&!a.isVipMode)a.openVipTerminal('',e.state.layerTarget?.id,e.state.layerTarget?.chapter,e.state.layerTarget?.preview);
-            if(key||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
+            // Leaving a tool changes the hash, and hashchange brings its chapter back.
+            // Between two entries without a hash, nothing else does.
+            const origin=e.state?.bookPracticeReturn;
+            if(origin&&!a.toolRouteId&&(a.viewMode!=='academy'||a.activeChapterId!==origin.chapterId))a.syncToolLocation();
+            if(e.state?.bookHome){
+                if(!a.showLanding)showHome(a);
+                return;
+            }
+            if(fromHome&&e.state?.bookChapter&&!a.activeChapterId)a.openChapter(e.state.bookChapter,{restoring:true});
+            if((key&&!panels.includes(key))||e.state?.bookChapter||a.toolRouteId||a.activeChapterId)return;
             const section=e.state?.bookSection||target();
-            if(valid(section)&&section!==current(a)){
+            if(valid(section)&&(fromHome||section!==current(a))){
                 if(section==='learning')a.openLearningDirectory({restoring:true});
                 else a.navigateToSection(section,{restoring:true});
                 restore(a);
@@ -145,5 +171,5 @@
             }
         });
     }
-    window.BookRoutes={install,move,focus,opened,close,restore,title,valid,target,destination,selectTool};
+    window.BookRoutes={install,move,focus,opened,close,restore,title,valid,target,current,destination,selectTool};
 })();

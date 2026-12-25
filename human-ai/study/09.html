@@ -638,7 +638,7 @@
       background-color: var(--surface-container);
     }
 
-    .eval-row[aria-selected="true"] {
+    .eval-row[aria-pressed="true"] {
       background-color: var(--secondary-bg);
     }
 
@@ -744,7 +744,7 @@
       background-color: var(--surface-container);
     }
 
-    .claim-btn[aria-selected="true"] {
+    .claim-btn[aria-pressed="true"] {
       box-shadow: inset 0 0 0 2px var(--primary);
       background-color: var(--surface-container);
     }
@@ -1102,7 +1102,7 @@
             <span class="value">15 / 18</span>
             <span class="dossier-meta">Meets · 2 Return · 1 Critical</span>
           </div>
-          <div class="bar-track" aria-label="Candidate A distribution: 15 Meets, 2 Return, 1 Critical">
+          <div class="bar-track" role="img" aria-label="Candidate A distribution: 15 Meets, 2 Return, 1 Critical">
             <div class="bar-seg-meets" style="width: 83.33%;"></div>
             <div class="bar-seg-return" style="width: 11.11%;"></div>
             <div class="bar-seg-critical" style="width: 5.56%;"></div>
@@ -1121,7 +1121,7 @@
             <span class="value">18 / 18</span>
             <span class="dossier-meta">Meets · 0 Return · 0 Critical</span>
           </div>
-          <div class="bar-track" aria-label="Candidate B distribution: 18 Meets">
+          <div class="bar-track" role="img" aria-label="Candidate B distribution: 18 Meets">
             <div class="bar-seg-meets" style="width: 100%;"></div>
           </div>
           <p style="margin-top: var(--space-sm); font-size: 0.9375rem; color: var(--on-surface-variant);">
@@ -1906,7 +1906,7 @@
           return `<span class="chip ${chipClassForOutcome(r)}">${r}</span>`;
         }).join(``);
 
-        return `<tr class="eval-row" tabindex="0" role="button" aria-selected="${isSelected}" onclick="selectFixture('${f.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFixture('${f.id}');}">
+        return `<tr class="eval-row" tabindex="0" role="button" aria-pressed="${isSelected}" onclick="selectFixture('${f.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFixture('${f.id}');}">
           <td>
             <div class="index-num">${f.id}</div>
             <strong>${f.title}</strong>
@@ -2001,7 +2001,7 @@
 
       grid.innerHTML = claimTests.map(function (c) {
         const selected = c.id === selectedClaimId ? `true` : `false`;
-        return `<button type="button" class="claim-btn" aria-selected="${selected}" onclick="selectClaim('${c.id}')">
+        return `<button type="button" class="claim-btn" aria-pressed="${selected}" onclick="selectClaim('${c.id}')">
           <span class="chip ${c.verdictClass}">${c.verdict}</span>
           <strong>${c.short}</strong>
         </button>`;

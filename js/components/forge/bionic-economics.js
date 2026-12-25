@@ -44,7 +44,7 @@ document.addEventListener('alpine:init', () => {
                 const baselineCost = s.engineers * s.avgFTECostK;
 
                 // Bionic squad scenarios
-                const adoptionFraction = this.bionicAdoptionTarget / 100;
+                const adoptionFraction = this.bionicAdoptionTarget / 80; // the multiplier is defined at 80% adoption
                 const effectiveMultiplier = 1 + (this.velocityMultiplierAtTarget - 1) * adoptionFraction;
                 const equivalentCapacity = s.engineers * effectiveMultiplier; // FTE-equivalent capacity
 
@@ -56,7 +56,7 @@ document.addEventListener('alpine:init', () => {
 
                 // Klarna math: replace 700 agents with 1 AI assistant. Calibrate "smaller team for same output"
                 const smallerSquadSize = Math.ceil(s.engineers / effectiveMultiplier);
-                const savingsIfShrinkK = (s.engineers - smallerSquadSize) * s.avgFTECostK - (smallerSquadSize * s.genaiToolingPerSeatK);
+                const savingsIfShrinkK = smallerSquadSize === s.engineers ? 0 : (s.engineers - smallerSquadSize) * s.avgFTECostK - (smallerSquadSize * s.genaiToolingPerSeatK);
 
                 // Velocity Trap: code generation outpaces compliance review
                 const newPrCycleDays = Math.max(1, Math.round(s.currentPrCycleDays / effectiveMultiplier * 10) / 10);
@@ -185,7 +185,7 @@ TONE: Practical, engineering-grounded, calibrated for a VP Engineering + CTO dis
         runQueueModel() {
             const q = this.queue;
             // Apply bionic multiplier to PR rate
-            const adoptionFraction = this.bionicAdoptionTarget / 100;
+            const adoptionFraction = this.bionicAdoptionTarget / 80;
             const effectiveMultiplier = 1 + (this.velocityMultiplierAtTarget - 1) * adoptionFraction;
             const lambdaBaseline = parseFloat(q.prsPerDayBaseline) || 4; // arrivals/day BEFORE bionic
             const lambda = lambdaBaseline * effectiveMultiplier;          // arrivals/day AFTER bionic

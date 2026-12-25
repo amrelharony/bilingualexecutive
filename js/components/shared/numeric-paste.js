@@ -9,7 +9,8 @@
             .replace(/^\+/, '');
         // Accept groups only when unambiguous. A lone comma before three
         // digits could mean thousands OR a decimal. Ask instead of guessing.
-        if (/^-?\d{1,3}(?:,\d{3})+\.\d+$/.test(text)) text = text.replaceAll(',', '');
+        // Two or more groups can only be thousands.
+        if (/^-?\d{1,3}(?:,\d{3})+\.\d+$/.test(text) || /^-?\d{1,3}(?:,\d{3}){2,}$/.test(text)) text = text.replaceAll(',', '');
         if (/^-?\d{1,3}(?:[ \u00a0\u202f٬]\d{3})+(?:[٫.,]\d+)?$/.test(text)) {
             text = text.replace(/[ \u00a0\u202f٬]/g, '');
         }

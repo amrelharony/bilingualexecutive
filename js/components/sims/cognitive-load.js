@@ -46,15 +46,14 @@ document.addEventListener('alpine:init', () => {
 
             // 2. TOTAL COGNITIVE LOAD INDEX (0-100)
             // Weighted: Interruptions (35%), Ambiguity (30%), Meetings (20%), Tools (15%)
-            let rawScore = (switchLoad * 35) + (ambiguityLoad * 30) + (meetingLoad * 20) + (toolLoad * 15);
-            rawScore = rawScore * 2.5; // Scale to 100
+            const rawScore = (switchLoad * 35) + (ambiguityLoad * 30) + (meetingLoad * 20) + (toolLoad * 15);
             const loadScore = Math.min(100, Math.round(rawScore));
 
             // 3. FINANCIAL IMPACT (THE "COGNITIVE TAX")
             // Assumption: Avg blended rate $80/hr. 
             // Wasted time = Re-focus time + Useless meetings + Tool toggling
-            // Refocus time = Interruptions * 15mins
-            const dailyWastedHours = (i.interruptions * 0.25) + (i.meetings / 5 * 0.2) + (i.tools * 0.05); 
+            // Refocus time = Interruptions * 15mins. No one can lose more than the 8-hour day.
+            const dailyWastedHours = Math.min(8, (i.interruptions * 0.25) + (i.meetings / 5 * 0.2) + (i.tools * 0.05));
             const weeklyWaste = dailyWastedHours * 5;
             const annualCost = Math.round(weeklyWaste * 50 * 80 * i.teamSize); // 50 weeks, $80/hr
 
