@@ -12,7 +12,7 @@ const root = new URL('./',self.location)
 const interfaceCache = 'human-ai-interface-v45'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
-  'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-voice.js',
+  'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-search.js', 'search-index.js', 'mentor-voice.js',
   'amr-figure.js', 'amr-figure.css', 'amr-lessons.js', 'amr-tools.js',
   'tools.js', 'tools.css', 'labs.js', 'scene.js', 'models.js', 'labs.css', 'radar.js', 'forge.js'
 ].map(path=>new URL(path,root).href))

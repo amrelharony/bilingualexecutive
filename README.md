@@ -121,11 +121,15 @@ You can also pair manually using **Show private code** on a linked device and **
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.
 - `js/mascot/mascot-assistant.js` connects the chat and reading notifications to Amr and the Settings menu.
 - `js/mascot/book-chat.js` sets `window._BookChat`: the notes written from the book, and the search over them, the ten chapters and the tools.
-- `human-ai/mentor-answers.js` holds the same search for Book 2, over its chapters, its tools and the page that is open.
+- `human-ai/mentor-search.js` holds the search for Book 2, over its chapters, its tools and the page that is open. `human-ai/search-index.js` adds the section headings, the glossary and the printed index. After changing a chapter or an extra page, run `node scripts/build-human-ai-search.mjs`.
 
-Neither chat uses an AI service. The text box finds a chapter or tool, and every reply is a note written from the book or a result the tool has already worked out. What a reader types stays on the device, so the chat needs no key, no server function and no daily limit. Dictation and device voices belong to the browser and may use its maker’s service. Test the search with `node --test scripts/test-amr-search-outcomes.cjs scripts/test-amr-human-ai-chat.mjs`.
+Neither chat uses an AI service. The text box finds a chapter or tool, and every reply is a note written from the book or a result the tool has already worked out. What a reader types stays on the device, so the chat needs no key, no server function and no daily limit. Dictation and device voices belong to the browser and may use its maker’s service. Test the search with `node --test scripts/test-amr-search-outcomes.cjs scripts/test-amr-human-ai-chat.mjs scripts/test-human-ai-search.mjs`.
 
-An earlier version sent typed questions to `/api/chat`. Once the site without it is live, apply `supabase/migrations/20261225060000_remove_chat_counter.sql` to drop its daily counter, and delete the `CHAT_*` variables in Vercel.
+An earlier version sent typed questions to `/api/chat`. Once the site without it is live:
+
+1. Revoke the chat key at the AI provider. Older Vercel deployments keep their variables, so deleting those is not enough. If another site, such as the portfolio, uses the same key, give that site its own key first.
+2. Delete the `CHAT_*` variables in Vercel, and `SUPABASE_SERVICE_ROLE_KEY` if it was added for the daily limit.
+3. Apply `supabase/migrations/20261225060000_remove_chat_counter.sql` to drop the daily counter.
 
 ### Guestbook and team access
 

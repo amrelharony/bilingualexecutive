@@ -758,10 +758,22 @@
       bookReply(label, note, event.detail === 0, lead);
     });
   }
-  // The book's own note on this tool, or the chapter its practice belongs to.
+  // The toolkit lists its tools in chapter order. Its page shows the same chapter.
+  function shelfChapter(id) {
+    const view = window.Alpine?.$data(appShell);
+    for (const [group, starts] of Object.entries(view?.districtStarts || {})) {
+      let chapter;
+      for (const tool of view.tools[group] || []) {
+        chapter = starts[tool.id] || chapter;
+        if (tool.id === id) return Number(chapter) || 0;
+      }
+    }
+    return 0;
+  }
+  // The book's own note on this tool, or the chapter it belongs to.
   function toolNote(tool) {
     const own = chat.search(tool.label).note;
-    return own?.chapters.length ? own : chat.chapterNote(window.AmrCoach?.chapterFor?.(tool.id));
+    return own?.chapters.length ? own : chat.chapterNote(shelfChapter(tool.id) || window.AmrCoach?.chapterFor?.(tool.id));
   }
 
   function showPrompts(questions) {
@@ -1164,14 +1176,21 @@
   // Search as typed first, then without words such as "how do I". Tools that
   // share only some of the words are offered when nothing fits better.
   function findInBook(query) {
+    if (!/[\p{L}\p{N}]/u.test(query)) return {chapters:[], tools:[]};
     const view = window.Alpine?.$data(appShell);
     const book = chat.search(query, (view?.metroMap || []).flatMap(part => part.chapters));
     const rows = Object.entries(view?.tools || {}).flatMap(([group, tools]) => tools.map(tool => ({tool, group})));
     const list = text => rows.map(row => ({...row, rank:window.ToolSearch.rank(row.tool, row.group === 'academy' ? 'Learning tools' : row.group, text)}))
       .filter(row => row.rank >= 0).sort((a,b) => b.rank - a.rank || a.tool.label.localeCompare(b.tool.label));
-    const {note, chapter, words} = book;
-    const tools = chapter ? [] : list(query);
-    if (!tools.length && !chapter && words.length) tools.push(...list(words.join(' ')));
+    const {note, asked, words} = book;
+    // “data contracts” is also a search for the tool called Data Contract.
+    const tools = asked.length ? [] : list(query);
+    if (!asked.length && words.length) for (const row of list(words.join(' '))) {
+      const same = tools.find(other => other.tool === row.tool);
+      if (same) same.rank = Math.max(same.rank, row.rank);
+      else tools.push(row);
+    }
+    tools.sort((a,b) => b.rank - a.rank || a.tool.label.localeCompare(b.tool.label));
     if (tools.length || book.chapters.length || note) return {note, chapters:book.chapters, tools};
     const shared = new Map();
     for (const word of words) if (word.length > 2) for (const row of list(word)) {
@@ -1191,7 +1210,7 @@
     if (near) return 'No exact match. ' + (chapters.length + tools.length === 1 ? 'This comes closest.' : 'These come closest.');
     if (found) return found;
     if (note) return 'One note from the book';
-    return dialogue.arabic(query) ? 'لا توجد نتائج. ابحث بكلمة إنجليزية مثل data أو جرّب «لخص الكتاب» أو «ارشدني».' :
+    return dialogue.arabic(query) ? 'لا توجد نتائج. ابحث بكلمة إنجليزية مثل data أو risk.' :
       'No matches. Try a shorter phrase, such as “data quality” or “risk”.';
   }
 
@@ -1202,24 +1221,41 @@
     panel.close();
   }
   const readable = (view, chapter) => chapter.status !== 'locked' && (!chapter.vip || view.isVipMode);
+  // A tool opened from a lesson keeps that lesson in mind, but does not show it.
+  const lessonShown = (view, id) => view.viewMode === 'academy' && view.activeChapterId === id;
   // Open the lesson. Before it unlocks, open its pages in the summary.
   function openLesson(view, chapter) {
     if (!readable(view, chapter)) return readSummary(app => app.readSummaryChapter(chapter.id));
-    if (view.activeChapterId !== chapter.id) {
-      if (view.viewMode !== 'academy' || view.activeChapterId) view.navigateToSection('academy');
-      window.Alpine.nextTick(() => view.openChapter(chapter.id));
-    }
-    panel.close();
+    afterClosing(() => {
+      if (!lessonShown(view, chapter.id)) {
+        if (view.viewMode !== 'academy' || view.activeChapterId) view.navigateToSection('academy');
+        view.openChapter(chapter.id);
+      }
+      focusLesson(view, chapter.id);
+    });
+  }
+  // The lesson is drawn a moment after it opens, and leaving the last page moves
+  // focus too. Settle on the heading unless the reader has already gone on.
+  function focusLesson(view, id, tries = 12) {
+    setTimeout(() => {
+      if (!lessonShown(view, id) || panel.open || document.querySelector('dialog[open]')) return;
+      const title = document.getElementById('chapter-heading'), focused = document.activeElement;
+      if (focused?.closest('#chapter-detail')) return;
+      if (visible(title)) title.focus({preventScroll:true});
+      if (tries) focusLesson(view, id, tries - 1);
+    }, 50);
   }
   function readSummary(read) {
     const app = window.Alpine.$data(appShell);
-    const open = () => {
+    afterClosing(() => {
       // The chat opener is gone by the time the reader captures its return target.
       const trigger = [app.$refs.bookRead, companionTrigger()].find(visible);
       trigger?.focus({preventScroll:true});
       read(app);
-    };
-    // Closing chat goes back over its own history entry first.
+    });
+  }
+  // Closing chat goes back over its own history entry first.
+  function afterClosing(open) {
     if (history.state?.bookLayer === 'chat' || (chatEntry && history.state?.amrChat === chatEntry)) window.addEventListener('popstate',open,{once:true});
     else requestAnimationFrame(open);
     panel.close();
@@ -1240,7 +1276,9 @@
     const tools = Object.entries(view?.tools || {}).flatMap(([group, list]) => list.map(tool => ({tool, group})));
     const rows = query ? found.tools : [...popular.keys()].map(id => tools.find(row => row.tool.id === id)).filter(Boolean);
     count.textContent = query ? describeMatches(found, query) : rows.length ? 'Popular tasks' : 'Loading the toolkit…';
-    count.dir = query && dialogue.arabic(count.textContent) ? 'rtl' : '';
+    const arabic = query && dialogue.arabic(count.textContent);
+    count.dir = arabic ? 'rtl' : '';
+    count.lang = arabic ? 'ar' : '';
     if (query && !found.note && !found.chapters.length && !rows.length) {
       const retry=document.createElement('button');
       retry.type='button';retry.className='amr-retry-search';retry.textContent='Show popular tasks';
@@ -1287,7 +1325,7 @@
       return found;
     } else {
       updateSend();
-      if (focus) (finderTrigger?.isConnected && !finderTrigger.hidden ? finderTrigger : close).focus({preventScroll:true});
+      if (focus) composerControl(finderTrigger?.isConnected ? finderTrigger : modeButton).focus({preventScroll:true});
     }
   }
   // Send opens the same search with the reader's words in it. On a phone the
@@ -1630,7 +1668,10 @@
     const selectedMode = mode;
     refreshContext(mode === 'ask' && Boolean(resultIntent(question)));
     if (mode !== selectedMode) return;
-    const guide=mode==='ask' && dialogue.guideCommand(question);
+    // “Decision Log” is a tool, so its name is a search. A longer question may
+    // want the mode or the search. A short command opens the mode.
+    const asked=mode==='ask' && !toolNamed(question) && dialogue.guideCommand(question);
+    const guide=modes[asked] && question.split(/\s+/).length>4 ? 'offer' : asked;
     if(guide==='cancel') {
       stopVoice();
       if(clearDraft)input.value='';
@@ -1644,7 +1685,7 @@
       gesture('listen-close');
       voiceStatus.textContent='Choose a mode or search instead. Your draft is still here.';
       prompts.replaceChildren();
-      const option=window.AmrGuide?.intent(question);
+      const option=modes[asked] ? asked : window.AmrGuide?.intent(question);
       if(option) action(modes[option][0],'route',()=>chooseMode(option,question));
       action('Search instead','magnifying-glass',()=>{
         initialPrompts();
@@ -1688,6 +1729,11 @@
     if (session) return speakResults(question, focusReply);
     bookReply(question, chat.note(question), focusReply);
   }
+  function toolNamed(text) {
+    const name = value => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+    const tools = window.Alpine?.$data(appShell)?.tools || {};
+    return Object.values(tools).flat().some(tool => name(tool.label) === name(text));
+  }
   function finishReply(reply, focusReply) {
     if (focusReply) { reply.tabIndex = -1; reply.focus({preventScroll:true}); }
     revealReply(reply, true);
@@ -1723,25 +1769,27 @@
   }
   const lessons = (view, ids) => (view?.metroMap || []).flatMap(part => part.chapters).filter(chapter => ids.includes(chapter.id));
   function openLessonAction(view, chapter) {
-    if (view.activeChapterId === chapter.id) return;
+    if (lessonShown(view, chapter.id)) return;
     action((readable(view, chapter) ? 'Open chapter ' : 'Read chapter ') + chapter.id + ' · ' + chapter.title, 'book-open', () => openLesson(view, chapter));
   }
 
   // Voice search answers aloud and leaves the best matches as buttons.
   function speakResults(question, focusReply) {
     const found = findInBook(question);
-    if (found.note) return bookReply(question, found.note, focusReply);
     const view = window.Alpine?.$data(appShell);
     const chapters = found.chapters.slice(0,2), tools = found.tools.slice(0,3);
     const names = [...chapters.map(chapter => 'chapter ' + chapter.id + ', ' + chapter.title), ...tools.map(row => row.tool.label)];
     const shown = names.join('; ') + '.';
-    const reply = appendMessage('bot', !names.length ? describeMatches(found, question) :
+    if (found.note) bookReply(question, found.note, focusReply);
+    if (found.note && !names.length) return;
+    const reply = !found.note && appendMessage('bot', !names.length ? describeMatches(found, question) :
       found.near ? 'No exact match. The closest ' + (names.length > 1 ? 'are ' : 'is ') + shown :
       'I found ' + describeMatches(found, question) + '. ' + (names.length > 1 ? 'Start with ' : 'It is ') + shown);
     prompts.replaceChildren();
     for (const chapter of chapters) openLessonAction(view, chapter);
     for (const {tool, group} of tools) action(tool.label, 'toolbox', () => openTool(view, group, tool));
     action(names.length ? 'See all results' : 'Show popular tasks', 'magnifying-glass', () => names.length ? showResults(question) : showFinder(true, true, modeButton));
+    if (found.note) return;
     labelAnswer(reply, 'Search results');
     react(names.length ? 'results' : 'nothing');
     finishReply(reply, focusReply);

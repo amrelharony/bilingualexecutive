@@ -60,6 +60,7 @@ html.mn-open .mentor-dock { visibility:hidden; }
 .mn-compose { display:flex; gap:.25rem; align-items:center; border:1px solid var(--line); padding:.3rem; border-radius:16px; }
 .mn-compose textarea { background:none; padding:.55rem .35rem; width:100%; min-width:0; color:var(--ink); border:0; font:400 1rem/1.45 var(--sans); resize:none; }
 .mn-compose textarea::placeholder { color:var(--muted); opacity:1; }
+@media (max-width:339px) { .mn-compose textarea::placeholder { font-size:.88rem; } }
 #mentor-chat .mn-compose button { display:grid; place-items:center; width:44px; flex:none; border-radius:12px; }
 #mentor-chat .mn-send,#mentor-chat [data-mic][aria-pressed="true"] { background:var(--mn-surface); color:white; }
 .mn-note:not(:empty),#mn-prefs p { padding:.45rem 0; font-size:.86rem; color:var(--muted); }

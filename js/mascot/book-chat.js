@@ -40,7 +40,7 @@
     { keys: ['chapter 10', 'future bank', 'future', 'continuous adaptation', 'autonomous finance', 'aria', 'chapter ten', 'ch10'], cat: 'chapter', answer: H('<strong>Ch.10 — The Future Bank:</strong> a <span class="highlight">Continuous Adaptation Machine</span> built on real-time data, trusted data, API connectivity, and automated compliance — the architecture behind "Aria," the AI agent from the prologue.') },
 
     // ── KEY FRAMEWORKS / TOOLS ──
-    { keys: ['key frameworks', 'frameworks'], cat: 'framework', answer: H('The book\'s main frameworks are the <strong>Green Light Test</strong> for choosing a project, the <strong>Lighthouse Strategy</strong> for proving it, the <strong>Agile Data Governance Matrix</strong> and <strong>Data Contracts</strong> for trusted data, and <strong>value streams</strong> for funding lasting teams.') },
+    { keys: ['key frameworks', 'frameworks', 'framework'], cat: 'framework', answer: H('The book\'s main frameworks are the <strong>Green Light Test</strong> for choosing a project, the <strong>Lighthouse Strategy</strong> for proving it, the <strong>Agile Data Governance Matrix</strong> and <strong>Data Contracts</strong> for trusted data, and <strong>value streams</strong> for funding lasting teams.') },
     { keys: ['green light', 'goldilocks', 'value test', 'feasibility', 'ecosystem', 'project filter', 'which project'], cat: 'framework', answer: H('The <strong>Green Light Test</strong> is a 10-point Goldilocks-Zone filter in three parts: <span class="highlight">Value</span> (does it matter?), <span class="highlight">Feasibility</span> (can we build it?), and <span class="highlight">Ecosystem</span> (can we protect it?). 10/10 = green light, 8–9 = amber, &lt;8 = red. If you can\'t check all 10, choose a different project.') },
     { keys: ['three risks', 'existential', 'dumb pipe', 'missing bench', 'board risks', 'risks'], cat: 'framework', answer: H('The board must monitor three existential risks: <span class="highlight">Dumb Pipe</span> (you become invisible infrastructure others profit on), <span class="highlight">Data Swamp</span> (your goldmine is unusable), and <span class="highlight">Missing Bench</span> (you lack the talent to adapt).') },
     { keys: ['data as a product', 'data product', 'product thinking', 'data is the product'], cat: 'framework', answer: H('Treat <strong>Data as a Product</strong>: it has owners, consumers, SLAs, and quality contracts — not a byproduct dumped in a warehouse. This is the antidote to the Data Swamp.') },
@@ -335,9 +335,15 @@
   // SEARCH OVER THE CHAPTERS AND THE NOTES ABOVE
   // ═══════════════════════════════════════════════════
   // Words that ask for something without naming it.
-  var FILLER = /^(?:find|show|give|get|got|need|want|like|help|search|look|looking|open|read|use|using|make|take|have|has|had|any|some|all|more|most|much|many|best|good|way|ways|into|than|then|so|but|not|instead|between|difference|different|mean|means|called|say|says|said|happen|happens|happened|every|book|books|chapter|chapters|tool|tools|thing|things|im|ive|id|lets|dont|cant)$/;
+  var FILLER = /^(?:find|show|give|get|got|need|want|like|help|search|look|looking|open|read|use|using|make|take|have|has|had|any|some|all|more|most|much|many|best|good|way|ways|into|than|then|so|but|not|instead|between|difference|different|mean|means|called|say|says|said|happen|happens|happened|every|book|books|chapter|chapters|tool|tools|thing|things|im|ive|id|lets|dont|cant|summari[sz]e|explore|explains|covers?|covered|talks?|discuss(?:es)?|deals?|mentions?|describes?|teach(?:es)?)$/;
   var NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-  var CHAPTER = new RegExp('\\bch(?:apter)? ?(\\d{1,2}|' + NUMBERS.join('|') + ')\\b');
+  var ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  var NUMBER = '(?:\\d{1,2}|' + NUMBERS.join('|') + ')\\b';
+  var ORDINAL = new RegExp('\\b(\\d{1,2}(?=st|nd|rd|th)|' + ORDINALS.join('|') + '|last|final)(?:st|nd|rd|th)? chapter\\b', 'g');
+  // "chapter 2", "chapter 2 and 3", "chapters 2 3 5" and "chapters 2 to 5".
+  var CHAPTER = new RegExp('\\bchapters(?: (?:and |or |to )?' + NUMBER + ')+|\\bch(?:apter)?s? ?' + NUMBER + '(?: (?:and|or|to|vs|with) ' + NUMBER + ')*', 'g');
+  // The introduction Amr gives. These words name nothing in the book.
+  var IDENTITY = /^(?:who are you|what(?:s| is) your name|introduce yourself)$/;
   var CONTENTS = /^(?:(?:the|all|all the|list|list of) )?(?:chapters|chapter list|table of contents|contents|toc)$/;
 
   function fold(text) {
@@ -359,6 +365,26 @@
     return (' ' + text).indexOf(' ' + word) >= 0;
   }
 
+  // The chapters a search asks for by number, in the order it names them.
+  function askedChapters(query, last) {
+    var q = fold(String(query || '').replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 to ').replace(/&/g, ' and '));
+    var ids = [];
+    var add = function (id) { if (ids.indexOf(id) < 0) ids.push(id); };
+    var value = function (word) { return Number(word) || NUMBERS.indexOf(word) + 1; };
+    (q.match(CHAPTER) || []).forEach(function (text) {
+      var words = text.replace(/^ch(?:apter)?s? ?/, '').split(' ');
+      words.forEach(function (word, i) {
+        if (!value(word)) return;
+        if (words[i - 1] === 'to') for (var id = value(words[i - 2]) + 1; id < value(word); id++) add(id);
+        add(value(word));
+      });
+    });
+    q.replace(ORDINAL, function (_, word) {
+      add(word === 'last' || word === 'final' ? last : Number(word) || ORDINALS.indexOf(word) + 1);
+    });
+    return ids;
+  }
+
   function chapterEntry(id) {
     return KB.find(function (entry) { return entry.keys[0] === 'chapter ' + id; });
   }
@@ -366,9 +392,9 @@
   function chaptersOf(entry) {
     var own = /^chapter (\d+)$/.exec(entry.keys && entry.keys[0]);
     if (own) return [Number(own[1])];
-    if (entry.cat !== 'framework' && entry.cat !== 'concept') return [];
-    var cited = /\(Ch\.(\d+)(?: &(?:amp;)? (\d+))?\)/.exec(entry.answer);
-    return cited ? cited.slice(1).filter(Boolean).map(Number) : [];
+    if (['framework', 'concept', 'practical'].indexOf(entry.cat) < 0) return [];
+    var cited = entry.answer.match(/\(Ch\.\d+(?: &(?:amp;)? \d+)?\)/g) || [];
+    return cited.join(' ').match(/\d+/g)?.map(Number) || [];
   }
   function asNote(entry) {
     return entry ? { cat: entry.cat, answer: entry.answer, chapters: chaptersOf(entry) } : null;
@@ -381,9 +407,8 @@
 
   function search(query, chapters) {
     var q = fold(query);
-    var words = searchWords(query);
-    var number = CHAPTER.exec(q);
-    var asked = number ? Number(number[1]) || NUMBERS.indexOf(number[1]) + 1 : 0;
+    var words = IDENTITY.test(q) ? [] : searchWords(query);
+    var asked = askedChapters(query, (chapters || []).length);
     var rows = (chapters || []).map(function (chapter) {
       var entry = chapterEntry(chapter.id);
       var cited = KB.filter(function (e) { return e !== entry && chaptersOf(e).indexOf(chapter.id) >= 0; });
@@ -405,22 +430,29 @@
         .map(function (row) { return row.chapter; });
     };
     var exact = CONTENTS.test(q) ? rows.map(function (row) { return row.chapter; }) :
-      asked ? rows.map(function (row) { return row.chapter; }).filter(function (chapter) { return chapter.id === asked; }) :
+      asked.length ? asked.map(function (id) { return (chapters || []).find(function (chapter) { return chapter.id === id; }); }).filter(Boolean) :
       !words.length ? [] : best(rows.filter(function (row) { return row.hits === words.length; }), 3);
     // Offered only when nothing matches every word. One shared word is a coincidence.
-    var close = asked ? [] : best(rows.filter(function (row) { return row.named && row.hits > 1 && row.hits * 3 >= words.length; }), 2);
+    var close = asked.length ? [] : best(rows.filter(function (row) { return row.named && row.hits > 1 && row.hits * 3 >= words.length; }), 2);
 
     // A note appears when it covers every word, never as a guess. "What is the
     // book about?" names nothing else, so the matcher above decides.
-    var found = asked ? asNote(chapterEntry(asked)) : !words.length && matchQuery(q).confidence !== 'low' ? note(q) : null;
-    if (words.length && !asked) {
+    var found = asked.length ? (asked.length === 1 ? asNote(chapterEntry(asked[0])) : null) : !words.length && matchQuery(q).confidence !== 'low' ? note(q) : null;
+    if (words.length && !asked.length) {
       var hit = rank(q).find(function (row) {
         var text = fold(row.entry.keys.join(' ') + ' ' + row.entry.answer);
         return row.score >= 8 && words.every(function (word) { return mentions(text, word); });
       });
       found = hit ? asNote(hit.entry) : null;
+      // The note names its own chapters. Another one joins them only when the
+      // words are in its title or topics, not somewhere in its text.
+      if (found && found.chapters.length) {
+        var named = rows.filter(function (row) { return row.named === words.length; }).map(function (row) { return row.chapter; });
+        var own = found.chapters.map(function (id) { return (chapters || []).find(function (chapter) { return chapter.id === id; }); }).filter(Boolean);
+        exact = own.concat(exact.filter(function (chapter) { return own.indexOf(chapter) < 0 && named.indexOf(chapter) >= 0; })).slice(0, 3);
+      }
     }
-    return { words: words, chapter: asked, note: found, chapters: exact, closeChapters: close };
+    return { words: words, asked: asked, note: found, chapters: exact, closeChapters: close };
   }
 
   // Earlier versions kept the last conversation in this browser for a week.

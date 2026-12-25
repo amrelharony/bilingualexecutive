@@ -29,8 +29,9 @@ function literal(name, open, close) {
     }
     return runInNewContext('(' + app.slice(from, at + 1) + ')');
 }
-const view = {metroMap:literal('metroMap: [', '[', ']'), tools:literal('\ntools: {', '{', '}')};
-const window = {Alpine:{$data:() => view}};
+const view = {metroMap:literal('metroMap: [', '[', ']'), tools:literal('\ntools: {', '{', '}'), districtStarts:literal('districtStarts: {', '{', '}')};
+const {intent} = require('../js/mascot/amr-guide.js');
+const window = {Alpine:{$data:() => view}, AmrGuide:{intent}};
 runInNewContext(read('js/mascot/book-chat.js'), {window, localStorage:{removeItem() {}}});
 runInNewContext(read('js/components/shared/tool-finder.js'), {window, document:{addEventListener() {}}});
 runInNewContext(read('js/mascot/amr-dialogue.js'), {window});
@@ -83,17 +84,106 @@ test('a partial match is offered as the closest one, never as an answer', () => 
     assert.match(found.text, /^No exact match\. (?:This comes|These come) closest\.$/);
 });
 
+test('chapters asked for by number are the ones listed', () => {
+    for (const [query, ids] of [['chapters 2 and 3', [2, 3]], ['chapters 2, 3 & 5', [2, 3, 5]], ['chapters 2-4', [2, 3, 4]], ['chapters 2 to 4', [2, 3, 4]],
+        ['compare chapter 2 with chapter 5', [2, 5]], ['first chapter', [1]], ['the 5th chapter', [5]], ['last chapter', [10]], ['chapter 99', []]]) {
+        const found = find(query);
+        assert.deepEqual([found.chapters, found.tools, Boolean(found.note)], [ids, [], ids.length === 1], query);
+    }
+    assert.equal(find('first 90 days').chapters.includes(1), false, 'first belongs to a chapter only next to the word');
+});
+
+test('small words, plurals and marks do not change what is found', () => {
+    for (const mark of ['?', '…', '؟']) assert.deepEqual([find(mark).chapters, find(mark).tools], [[], []], mark);
+    assert.deepEqual(find('print the book').tools, [], '“print” is not “sprint”');
+    assert.equal(find('sprint').tools[0], 'Sprint Check');
+    assert.equal(find('data contracts').tools[0], 'Data Contract');
+    for (const verb of ['covers', 'discusses', 'deals with', 'talks about', 'explains', 'mentions'])
+        assert.deepEqual(find('Which chapter ' + verb + ' culture?').chapters, find('culture').chapters, verb);
+    for (const query of ['Summarize the book', 'summarise the book']) assert.match(find(query).note, /^The Bilingual Executive/, query);
+    assert.match(find('Explore a framework').note, /main frameworks/);
+    for (const query of ['Who are you?', 'What’s your name?', 'Introduce yourself']) assert.match(find(query).note, /^I’m Amr/, query);
+});
+
+test('a note is listed with the chapters it names', () => {
+    const {note, chapters} = find('Where do I start?');
+    assert.deepEqual(chapters, Array.from(note.matchAll(/Ch\.(\d+)/g), ([, id]) => Number(id)));
+    assert.ok(chapters.length > 1);
+});
+
+test('the chapter shown for a tool is the one its shelf in the toolkit has', () => {
+    const env = {window, appShell:{}, chat:window._BookChat};
+    runInNewContext(section('  function shelfChapter(', '\n  }\n') + '\n  }\nthis.shelf = shelfChapter;', env);
+    for (const [group, starts] of Object.entries(view.districtStarts)) {
+        let chapter;
+        for (const {id} of view.tools[group]) {
+            chapter = starts[id] || chapter;
+            assert.equal(env.shelf(id), Number(chapter) || 0, id);
+        }
+    }
+    assert.equal(env.shelf('no-such-tool'), 0);
+});
+
+// The list of results, on a page made of plain objects.
+function element(tag = 'div') {
+    const el = {tag, children:[], dataset:{}, style:{}, hidden:false, textContent:'', innerHTML:'', dir:'', lang:'', scrollTop:0, listeners:{},
+        classList:{toggle() {}}, append(...items) { el.children.push(...items); }, replaceChildren(...items) { el.children = items; },
+        addEventListener(type, run) { el.listeners[type] = run; }, focus() { el.focused = true; }, parts:{},
+        querySelector(name) { return el.parts[name] ||= element(); },
+        get firstElementChild() { return el.querySelector(':first'); }, get lastElementChild() { return el.querySelector(':last'); }};
+    return el;
+}
+function results(query, vip = true) {
+    const opened = [], env = {window:{...window, matchMedia:() => ({matches:true})}, document:{createElement:element}, appShell:{},
+        chat:window._BookChat, dialogue:window.AmrDialogue, finder:element(), finderQuery:element('input'), input:element('input'), log:{}, modeButton:{},
+        popular:new Map([['roi', 'Work out a return']]), searchNote() {}, react:kind => opened.push(['react', kind]), readable:() => vip,
+        openLesson:(_, chapter) => opened.push(['chapter', chapter.id]), openTool:(_, group, tool) => opened.push(['tool', group, tool.id])};
+    env.showFinder = (open, focus, source, text = '') => { env.finderQuery.value = text; return env.renderMatches(); };
+    runInNewContext(section('  function findInBook(', '  function openTool(') + section('  function renderMatches(', '  function showFinder(') +
+        section('  function showResults(', '  // ') + '\nthis.showResults = showResults; this.renderMatches = renderMatches;', env);
+    env.showResults(query);
+    const part = name => env.finder.querySelector(name);
+    return {opened, count:part('.amr-tool-count'), note:part('.amr-book-note'), rows:part('.amr-tool-matches').children,
+        title:row => row.firstElementChild.textContent};
+}
+
+test('a typed question fills the list with links that open what they name', () => {
+    const list = results('data contracts');
+    assert.equal(list.note.hidden, false);
+    assert.match(list.note.lastElementChild.innerHTML, /Data Contracts/);
+    assert.deepEqual(list.rows.slice(0, 2).map(list.title), ['Chapter 5 · ' + view.metroMap.flatMap(part => part.chapters)[4].title, 'Data Contract']);
+    let stopped = 0;
+    list.rows[0].listeners.click({preventDefault() { stopped++; }});
+    list.rows[1].listeners.click({preventDefault() { stopped++; }});
+    list.rows[1].listeners.click({ctrlKey:true, preventDefault() { stopped++; }});
+    assert.equal(stopped, 2, 'a new tab stays the browser’s to open');
+    assert.deepEqual(list.opened.map(call => call[0]), ['react', 'chapter', 'tool']);
+    assert.equal(list.opened[1][1], 5);
+});
+
+test('a list without results says so in the reader’s language and offers a way on', () => {
+    const none = results('What is the capital of France?');
+    assert.match(none.count.textContent, /^No matches/);
+    assert.deepEqual([none.count.lang, none.count.dir, none.note.hidden], ['', '', true]);
+    assert.deepEqual(none.rows.map(row => row.textContent), ['Show popular tasks']);
+    assert.deepEqual(none.opened, [['react', 'nothing']]);
+    const arabic = results('ما هو المشمش');
+    assert.deepEqual([arabic.count.lang, arabic.count.dir], ['ar', 'rtl']);
+    for (const word of arabic.count.textContent.match(/[a-z]+/g)) assert.ok(find(word).tools.length, 'the suggested search works: ' + word);
+});
+
 // The send button, with the parts of the page it changes.
 function composer(mode = 'ask') {
     const calls = [], note = name => (...args) => { calls.push([name, ...args]); };
-    const env = {window:{...window, AmrGuide:{intent:() => null}}, dialogue:window.AmrDialogue, chat:window._BookChat, mode, context:{}, session:null,
+    const env = {window, appShell:{}, dialogue:window.AmrDialogue, chat:window._BookChat, mode, context:{}, session:null,
         focusCard:{}, input:{value:'', maxLength:500}, voiceStatus:{}, rehearsal:null, panel:{open:true},
         sceneCommand:() => null, resultIntent:() => '', resultAnswer:() => '', animatedChat:() => false, setDirection() {},
         refreshContext() {}, stopVoice() {}, showPrompts() {}, updateSend() {}, initialPrompts() {}, labelAnswer() {}, revealReply() {},
+        chooseMode:note('mode'), gesture() {}, stopPresentation() {}, prompts:{replaceChildren() {}}, action:note('button'),
         beginConversation:note('conversation'), appendMessage:(who, text) => { calls.push([who, text]); return {}; },
         showResults:note('results'), coachAnswer:note('coach'), speakResults:note('spoken'), react:note('react'),
         fetch:note('network')};
-    runInNewContext(section('  function submitQuestion(', '  function bookReply(') + '\nthis.send = submitQuestion; this.bookReply = undefined;', env);
+    runInNewContext(section('  const modes = {', '  };') + '};' + section('  function sceneCommand(', '\n  }\n') + '\n  }\n' + section('  function submitQuestion(', '  function bookReply(') + '\nthis.send = submitQuestion; this.bookReply = undefined;', env);
     env.bookReply = note('note');
     return {env, calls};
 }
@@ -115,6 +205,44 @@ test('typed words open the search, and thanks or hello get a short reply', () =>
     assert.equal(followed.calls[0][0], 'results', 'a question after thanks is still a search');
 });
 
+test('the name of a chapter or tool is searched, also when it sounds like a mode', () => {
+    const chapters = view.metroMap.flatMap(part => part.chapters).map(({title}) => title);
+    for (const label of [...chapters, ...Object.values(view.tools).flat().map(tool => tool.label)]) {
+        const {env, calls} = composer();
+        env.send(label);
+        assert.deepEqual(calls, [['results', label]], label);
+    }
+    const short = composer();
+    short.env.send('Quiz me');
+    assert.deepEqual(short.calls, [['mode', 'teach', 'Quiz me']]);
+});
+
+test('a question that may want a mode offers the mode and the search', () => {
+    for (const question of ['How do I calculate ROI?', 'Show me how to improve data quality']) {
+        const {env, calls} = composer();
+        env.send(question);
+        assert.deepEqual(calls.map(call => call[0]), ['button', 'button'], question);
+        assert.equal(calls[1][1], 'Search instead', question);
+        calls[1][3]();
+        assert.deepEqual(calls.at(-1), ['results', question]);
+    }
+});
+
+test('a spoken question is answered with the note, then buttons to open what fits', () => {
+    const calls = [], env = {window, appShell:{}, chat:window._BookChat, dialogue:window.AmrDialogue, popular:new Map(), modeButton:{}, prompts:{replaceChildren() {}},
+        appendMessage:(who, text) => { calls.push(['says', text]); return {}; }, bookReply:(_, note) => calls.push(['note', note.answer]),
+        action:label => calls.push(['button', label]), openLessonAction:(_, chapter) => calls.push(['button', 'Chapter ' + chapter.id]),
+        labelAnswer() {}, react() {}, finishReply() {}};
+    runInNewContext(section('  function findInBook(', '  function openTool(') + section('  function speakResults(', '\n  }\n') + '\n  }\nthis.speak = speakResults;', env);
+    env.speak('data contracts');
+    assert.match(calls[0][1], /Data Contracts/);
+    assert.deepEqual(calls.slice(1).map(call => call[1]), ['Chapter 5', 'Data Contract', 'Data Canvas', 'Data Product', 'See all results']);
+    calls.length = 0;
+    env.speak('What is the capital of France?');
+    assert.deepEqual(calls.map(call => call[0]), ['says', 'button']);
+    assert.match(calls[0][1], /^No matches/);
+});
+
 test('a coaching mode keeps the draft in the coach, and a spoken question is answered aloud', () => {
     const coach = composer('challenge');
     coach.env.send('We should launch in May');
@@ -129,7 +257,7 @@ test('a coaching mode keeps the draft in the coach, and a spoken question is ans
 
 test('the chat of either book has no way to send what a reader types', () => {
     for (const file of ['js/mascot/mascot-assistant.js', 'js/mascot/book-chat.js', 'js/mascot/amr-dialogue.js',
-        'human-ai/mentor.js', 'human-ai/mentor-answers.js', 'human-ai/mentor-voice.js'])
+        'human-ai/mentor.js', 'human-ai/mentor-answers.js', 'human-ai/mentor-search.js', 'human-ai/search-index.js', 'human-ai/mentor-voice.js'])
         assert.doesNotMatch(read(file), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\/api\//, file);
     for (const file of ['js/mascot/mascot-assistant.js', 'human-ai/mentor.js']) {
         assert.match(read(file), /What you type stays on this device/, file);

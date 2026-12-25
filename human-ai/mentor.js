@@ -2,7 +2,8 @@ import {mountFigure} from './amr-figure.js'
 import {mountCarry} from '../js/mascot/amr-carry.js?v=air-1'
 import {lessonFor, lessons} from './amr-lessons.js'
 import {mountVoice} from './mentor-voice.js'
-import {passages, searchBook, fold, localIntent, cardNote, readingNote} from './mentor-answers.js'
+import {passages, localIntent, cardNote, readingNote} from './mentor-answers.js'
+import {searchBook, indexRows} from './mentor-search.js'
 
 function node(tag, text, cls) {
   const el = document.createElement(tag)
@@ -465,7 +466,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   })
   dialog.oncancel = event => {
     event.preventDefault()
-    if (!catalog.hidden || !settings.hidden) return resetPanels(true)
+    if (!catalog.hidden) return closeCatalog()
+    if (!settings.hidden) return resetPanels(true)
     close()
   }
   $('.mn-close').onclick = close
@@ -474,10 +476,13 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const link = e.target.closest('a[href]')
     if (link && history.state?.mentor && !e.defaultPrevented && e.button === 0 &&
         !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !link.target &&
-        !link.hasAttribute('download') && link.origin === location.origin && link.href !== location.href) {
+        !link.hasAttribute('download') && link.origin === location.origin && (link.hash || link.href !== location.href)) {
       e.preventDefault()
       dialog.close()
       finish()
+      // A section of this page keeps the page open, so its chat marker goes first.
+      const {mentor,...clean} = history.state
+      history.replaceState(clean,'')
       location.replace(link.href)
       return
     }
@@ -554,12 +559,14 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     settings.scrollTop=0
     options.setAttribute('aria-expanded','true')
   }
-  let rows, readyGroups = 0, settledGroups = 0, browseFrom
+  // Three groups of tools and the names in search-index.js load after the chapters.
+  let rows, readyGroups = 0, settled = 0, browseFrom, typing = false
   function filterCatalog() {
-    const {rows:visible, close:near} = searchBook(search.value,rows)
+    const {rows:visible, close:near, partial} = searchBook(search.value,rows,typing)
     summary.textContent = visible.length
-      ? near ? 'Nothing matches every word. These come closest.' : visible.length+(visible.length===1 ? ' match' : ' matches')
-      : settledGroups<3 ? 'Searching…' : 'No matches. Try one topic, such as capacity, or a chapter number.'
+      ? near ? 'Nothing matches every word. These come closest.'
+        : visible.length+(visible.length===1 ? ' match' : ' matches')+(partial ? ' so far' : '')
+      : settled<4 ? 'Searching…' : 'No matches. Try one topic, such as capacity, or a chapter number.'
     matches.replaceChildren()
     let group=''
     for (const item of visible) {
@@ -580,58 +587,67 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
         matches.append(link)
       }
     }
-    return visible.length || settledGroups<3
+    return visible.length || settled<4
+  }
+  // The chapters and the page that is open. The rest arrives with its own file.
+  function loadCatalog() {
+    rows = []
+    let section
+    for (const el of article?.querySelectorAll('h2[id],h3,p:not(.source),li') || []) {
+      if (el.matches('h2')) rows.push(section = {group:'On this page',label:el.textContent.trim(),href:'#'+el.id,search:el.textContent,more:'',section:true})
+      else if (section) section.more += ' '+el.textContent
+    }
+    rows.push(...chapters.map(([name,desc],i)=>({
+      group:'Chapters',name,label:(i+1)+' · '+name,href:link(i+1,'read'),chapter:i+1,
+      search:name+' '+desc+' '+lessons[i].takeaway,
+      more:[lessons[i].hint,lessons[i].example,...Object.values(lessons[i].hints)].join(' ')
+    })))
+    const collect = (key,group) => mod => {
+      for (const [i,t] of mod[key].entries()) {
+        const n = t.chapter || i+1
+        rows.push({group, name:t.name, label:t.name+' · Ch. '+n, chapter:n,
+          search:group+' '+t.name+' '+t.description,
+          href:key==='tools' ? link(n,key) : '?view='+key+'&app='+t.id})
+      }
+      readyGroups++
+    }
+    const names = mod => {
+      for (const row of rows) if (row.group==='Chapters') row.topics = mod.topics[row.chapter-1].join(' ')
+      rows.push(...indexRows(mod,link,view==='read' ? {chapter,extra:extra?.id} : {}))
+    }
+    for (const load of [import('./tools.js').then(collect('tools','Chapter tools')), import('./radar.js').then(collect('radar','Radar')),
+      import('./forge.js').then(collect('forge','Forge')), import('./search-index.js').then(names)]) {
+      load.catch(()=>{}).then(()=>{
+        settled++
+        if (!catalog.hidden) filterCatalog()
+      })
+    }
   }
   function browse(query='') {
     browseFrom = document.activeElement
     resetPanels()
     voice.stop()
     catalog.hidden=false
-    search.value=query
+    typing=false
+    // A question can have several lines. The search box holds one.
+    search.value=query.replace(/\s+/g,' ')
     catalog.scrollTop=0
-    if (!rows) {
-      rows = []
-      let section
-      for (const el of article?.querySelectorAll('h2[id],h3,p:not(.source),li') || []) {
-        if (el.matches('h2')) rows.push(section = {group:'On this page',label:el.textContent.trim(),href:'#'+el.id,search:fold(el.textContent),more:'',section:true})
-        else if (section) section.more += ' '+fold(el.textContent)
-      }
-      rows.push(...chapters.map(([name,desc],i)=>({
-        group:'Chapters',label:(i+1)+' · '+name,href:link(i+1,'read'),chapter:i+1,
-        search:fold('chapter '+(i+1)+' '+name+' '+desc+' '+lessons[i].takeaway),
-        more:fold([lessons[i].hint,lessons[i].example,...Object.values(lessons[i].hints)].join(' '))
-      })))
-      const collect = (key,group) => mod => {
-        for (const [i,t] of mod[key].entries()) {
-          const n = t.chapter || i+1
-          rows.push({group, label:t.name+' · Ch. '+n, chapter:n,
-            search:fold(group+' chapter '+n+' '+t.name+' '+t.description),
-            href:key==='tools' ? link(n,key) : '?view='+key+'&app='+t.id})
-        }
-        readyGroups++
-      }
-      const settled = () => {
-        settledGroups++
-        if (!catalog.hidden) filterCatalog()
-      }
-      import('./tools.js').then(collect('tools','Chapter tools')).catch(()=>{}).then(settled)
-      import('./radar.js').then(collect('radar','Radar')).catch(()=>{}).then(settled)
-      import('./forge.js').then(collect('forge','Forge')).catch(()=>{}).then(settled)
-    }
+    if (!rows) loadCatalog()
     const found = filterCatalog()
     // A search from chat has its words already, so go to what it found.
     const target = query ? summary : catalog.querySelector('button')
     target.focus({preventScroll:true})
     if (query) react(found ? 'guide' : 'think',true)
   }
-  $('[data-browse]').onclick = () => browse()
-  search.oninput = filterCatalog
-  catalog.querySelector('button').onclick=()=>{
+  function closeCatalog() {
     resetPanels(true)
     // Return a keyboard user to the control they left. On a phone the text box would raise the keyboard.
     if (browseFrom?.isConnected && !browseFrom.disabled && browseFrom.offsetParent &&
         (browseFrom!==input || matchMedia('(hover:hover)').matches)) browseFrom.focus({preventScroll:true})
   }
+  $('[data-browse]').onclick = () => browse()
+  search.oninput = () => { typing=true; filterCatalog() }
+  catalog.querySelector('button').onclick = closeCatalog
   $('[data-clear]').onclick = () => {
     voice.stop()
     input.value = ''

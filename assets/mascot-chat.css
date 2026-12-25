@@ -277,7 +277,7 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-data-bar {display:flex;align-items:center;gap:5px;justify-content:space-between;min-width:0;flex-wrap:wrap}
 .amr-data-bar button {color:var(--shell-accent);min-height:38px;font-size:.78rem;font-weight:600;padding:4px 7px;border-radius:10px}
 .amr-data-bar button:hover,.amr-data-bar button:focus-visible {background:var(--shell-selected)}
-.amr-data-bar > span {color:var(--shell-muted);font-size:.78rem;line-height:1.3;padding:4px 7px}
+.amr-data-bar > span {flex:1;min-width:0;color:var(--shell-muted);font-size:.78rem;line-height:1.3;padding:4px 7px}
 .amr-data-bar i {margin-inline-end:7px}
 .amr-compact .amr-data-bar {width:100%;flex-wrap:nowrap}
 .amr-compact .amr-data-bar button {min-height:32px;padding-block:2px}
