@@ -345,10 +345,13 @@ test('the audit says that a second person on the same screen must start again', 
     assert.match(saved, /@click="selectedTitle=''; resetAssessment\(\);/);
 });
 
-test('the file that closes the chat counter stays out of the migrations folder', () => {
-    const files = fs.readdirSync(path.join(root, 'supabase/migrations'));
-    assert.ok(!files.some(file => /revoke execute on function public\.chat_rate_check/.test(read('supabase/migrations/' + file))));
-    assert.match(read('supabase/lock_chat_counter.sql'), /revoke execute on function public\.chat_rate_check/);
+test('no server function answers the chat, and a migration removes its counter', () => {
+    assert.deepEqual(fs.readdirSync(path.join(root, 'api')).sort(), ['amr-weather.js', 'keep-alive.js']);
+    assert.doesNotMatch(read('vercel.json'), /chat\.amrelharony\.com|api\.z\.ai/);
+    const made = read('supabase/migrations/20260531120000_chat_rate_limit.sql'), removed = read('supabase/migrations/20261225060000_remove_chat_counter.sql');
+    const names = (sql, pattern) => [...sql.matchAll(pattern)].map(match => match[1]).sort();
+    assert.deepEqual(names(removed, /drop (?:table|function) if exists public\.(\w+)/g),
+        names(made, /create (?:table if not exists|or replace function) "public"\."(\w+)"/g));
 });
 
 test('a score sent before the database update is still found and replaced after it', async () => {
@@ -631,30 +634,4 @@ test('a checkpoint with two failed products restores a cost for each of them', (
     assert.equal(model.activeIncident.type, 'latency');
     model.selectedProduct = model.products[1];
     assert.equal(model.activeIncident, null);
-});
-
-test('the chat counter uses the server key when it is set and the public key otherwise', async () => {
-    const real = globalThis.fetch, saved = {...process.env};
-    try {
-        for (const [secret, expected] of [['', 'public-key'], ['server-key', 'server-key']]) {
-            Object.assign(process.env, {CHAT_API_KEY: 'chat', SUPABASE_ANON_KEY: 'public-key', SUPABASE_SERVICE_ROLE_KEY: secret});
-            const {default: handler} = await import('data:text/javascript,' + encodeURIComponent(read('api/chat.js') + '\n// ' + expected));
-            let counter;
-            globalThis.fetch = async (url, options) => {
-                if (!String(url).includes('chat_rate_check')) throw new Error('unexpected request');
-                counter = options.headers;
-                return new Response(JSON.stringify([{allowed: false, ip_count: 25}]), {status: 200});
-            };
-            const reply = await handler(new Request('http://localhost/api/chat', {method: 'POST', body: JSON.stringify({message: 'Hello'})}));
-            assert.equal(reply.status, 429);
-            assert.equal(counter.apikey, expected);
-            assert.equal(counter.Authorization, 'Bearer ' + expected);
-            assert.doesNotMatch(await reply.text(), /server-key/);
-        }
-    } finally {
-        globalThis.fetch = real;
-        for (const key of ['CHAT_API_KEY', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY']) {
-            if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
-        }
-    }
 });

@@ -1,5 +1,5 @@
-// Public book material is the only context attached to a typed question.
-// Scores, drafts, the selected text and flashcard progress never enter this request.
+// Amr's answers come from the published book and the page that is open.
+// Nothing in this file sends a question, a score or a draft anywhere.
 const terms = text => new Set((text.toLowerCase().match(/[a-z0-9]{3,}/g) || [])
   .filter(word => !/^(the|and|for|that|this|what|when|why|who|how|can|could|would|you|your|with|from|does|about|book|chapter|please|explain|give|are|should|that|have|was|will|its)$/.test(word)))
 
@@ -30,35 +30,9 @@ export function passages(article) {
   return items
 }
 
-export async function askBook(question, context, signal) {
-  const response = await fetch('../api/chat', {
-    method:'POST', headers:{'Content-Type':'application/json'}, signal,
-    body:JSON.stringify({book:'human-ai',message:question.slice(0,500),context:context.slice(0,3900)})
-  })
-  if (!response.ok || !response.body) throw Error('Chat unavailable')
-  const stream = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = '', text = ''
-  function consume(line) {
-    if (!line.startsWith('data:')) return
-    const data = line.slice(5).trim()
-    if (!data || data === '[DONE]') return
-    const content = JSON.parse(data)?.choices?.[0]?.delta?.content
-    if (typeof content === 'string') text += content
-  }
-  try {
-    while (true) {
-      const {value,done} = await stream.read()
-      buffer += decoder.decode(value,{stream:!done})
-      const lines = buffer.split(/\r?\n/)
-      buffer = lines.pop()
-      lines.forEach(consume)
-      if (done || text.length > 2600) { consume(buffer); break }
-    }
-  } finally { await stream.cancel().catch(()=>{}) }
-  if (!text.trim()) throw Error('No answer')
-  return text.trim().replaceAll('**','').slice(0,2600)
-}
+// Kept for a chat window opened before the search replaced the question service.
+// It shows its own guidance when no answer comes.
+export const askBook = async () => { throw Error('No answer') }
 
 // Match published chapter notes locally. Neither a highlight nor a private
 // worksheet is needed to look up the closest supporting point.
@@ -102,4 +76,6 @@ export function localIntent(question) {
   if (/^(next step|what (?:should i do )?next)$/.test(text)) return 'next'
   if (/^(?:give me an |show (?:me )?an )?example$/.test(text)) return 'example'
   if (/^(?:find (?:a |my )?(?:tool|chapter)|browse|all tools|all chapters)$/.test(text)) return 'browse'
+  if (/^(?:hi|hello|hey|good (?:morning|afternoon|evening))(?: there)?(?: amr)?$/.test(text)) return 'welcome'
+  if (/^(?:thanks|thank you|thank you very much|thanks a lot)(?: amr)?$/.test(text)) return 'thanks'
 }

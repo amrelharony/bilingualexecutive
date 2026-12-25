@@ -40,7 +40,7 @@ html[data-theme="light"] .app-shell .radar-tool [x-radar-results] [data-radar-st
 #amr-chat.amr-low-height .mascot-input { max-height: 44px; }
 #amr-chat.amr-low-height .amr-chat-field { min-width: 0; }
 @media (min-width:500px) and (max-width:699px) {
-    #amr-chat.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:empty):not(:has(.amr-reconnect:not([hidden]),.amr-stop-reply:not([hidden]))) {
+    #amr-chat.amr-low-height .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:empty) {
         display: grid;
         grid-template-columns: auto minmax(0,1fr);
         align-items: center;

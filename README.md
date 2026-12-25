@@ -9,8 +9,8 @@ The static mirror still uses the original index and the files in `dist/`.
 The staging step verifies the split welcome page, browser assets, chapter
 files and reader rewrites. Keep standalone scripts outside the bundle
 manifest. Add any new public root files to `scripts/stage-public.mjs`.
-The original Book 1 text and ebook stay local. Ask Amr uses the server
-synopsis, current tool context and a local question library. Visitors can
+The original Book 1 text and ebook stay local. Ask Amr uses notes written
+from the book and the result of the open tool. Visitors can
 still read the summary and download the free second book. The build
 excludes test scripts, SQL, the unused GLB and individual sources already
 compiled into the app bundle. Vercel builds `api/` as functions separately.
@@ -106,7 +106,7 @@ Every reaction is on unless the reader turns on **Reduce Amr’s motion** or the
 
 On the Book screen, open **Settings → Amr scenes** for actions that follow Cairo’s clock, weather and calendar. Choose an action to take tea, observe the sky or join the day’s celebration. On a tool page Amr keeps that tool’s prop while you work.
 
-Repeat a task and tap Amr for **What changed?** or **What should I try next?** These answers use the completed tool output directly and work without the chat provider. The first run establishes a baseline. When you return, Amr can recall the matching task, its completion time and the change since its previous run.
+Repeat a task and tap Amr for **What changed?** or **What should I try next?** These answers use the completed tool output directly. The first run establishes a baseline. When you return, Amr can recall the matching task, its completion time and the change since its previous run.
 
 Results are saved in the current browser by default. To share them with your phone, open **Settings → Saved tool results → Link a phone with QR** on your desktop. Scan the QR with your phone’s camera and tap **Link this phone**. The QR works once and expires after five minutes. Generating a new one replaces the previous invitation.
 
@@ -120,39 +120,16 @@ You can also pair manually using **Show private code** on a linked device and **
 - `js/mascot/amr-art.js` maps tool IDs to full-body frames in `assets/companion/`. The browser loads each WebP sheet on demand.
 - `js/mascot/companion-sprites.js` chooses poses for the current tool, section, Cairo weather, calendar and reader interactions.
 - `js/mascot/mascot-assistant.js` connects the chat and reading notifications to Amr and the Settings menu.
-- `js/mascot/book-chat.js` — `window._BookChat`: a local keyword knowledge base (authored from
-  the book) **and** the streaming client for `/api/chat`.
-- `api/chat.js` — Vercel **Edge** function that proxies an OpenAI-compatible chat gateway and
-  streams the response. Rate-limited per-IP + globally via a Supabase RPC.
+- `js/mascot/book-chat.js` sets `window._BookChat`: the notes written from the book, and the search over them, the ten chapters and the tools.
+- `human-ai/mentor-search.js` holds the search for Book 2, over its chapters, its tools and the page that is open. `human-ai/search-index.js` adds the section headings, the glossary and the printed index. After changing a chapter or an extra page, run `node scripts/build-human-ai-search.mjs`.
 
-The chat tries the server first and **falls back to the local KB** on any error, so the mascot
-works even with no key configured (KB-only mode, zero cost).
+Neither chat uses an AI service. The text box finds a chapter or tool, and every reply is a note written from the book or a result the tool has already worked out. What a reader types stays on the device, so the chat needs no key, no server function and no daily limit. Dictation and device voices belong to the browser and may use its maker’s service. Test the search with `node --test scripts/test-amr-search-outcomes.cjs scripts/test-amr-human-ai-chat.mjs scripts/test-human-ai-search.mjs`.
 
-### Environment variables (Vercel)
+An earlier version sent typed questions to `/api/chat`. Once the site without it is live:
 
-| Variable | Required | Default | Purpose |
-|---|---|---|---|
-| `CHAT_API_KEY` | **yes** | — | Bearer token for the chat gateway. If unset, `/api/chat` returns 503 and the client uses the local KB. |
-| `CHAT_BASE_URL` | no | `https://chat.amrelharony.com/v1` | Gateway base URL (`/chat/completions` is appended). For Z.AI GLM: `https://api.z.ai/api/paas/v4`. |
-| `CHAT_MODEL` | no | `openclaw` | Model name. For Z.AI GLM: `glm-4.6` or `glm-5.1`. |
-| `CHAT_DAILY_PER_IP` | no | `25` | Max chat requests per IP per day. |
-| `CHAT_DAILY_GLOBAL` | no | `500` | Max chat requests across all users per day (cost ceiling). |
-| `SUPABASE_URL` / `SUPABASE_ANON_KEY` | no | app's public values | Used by the rate-limit RPC. |
-| `SUPABASE_SERVICE_ROLE_KEY` | after the lock below | public key | Secret. Counts chat questions once only the server may do so. Set it in Vercel and never in the repository. |
-
-> Note: setting env vars through the plugin-wrapped `vercel env add` CLI has stored **empty**
-> values here — prefer the Vercel dashboard or REST API, and verify the stored value.
-
-### Rate-limit setup
-
-`/api/chat` calls the Supabase RPC `chat_rate_check` (a `SECURITY DEFINER` function backed by the
-`chat_usage` table). Apply `supabase/migrations/20260531120000_chat_rate_limit.sql`. Without it,
-rate-limiting fails open (chat still works, but the per-IP/global caps aren't enforced).
-
-Anyone can call that function with the public key and use up the day's questions for every reader.
-To close it, set `SUPABASE_SERVICE_ROLE_KEY` in Vercel, redeploy, and only then run
-`supabase/lock_chat_counter.sql` by hand in the SQL editor. In the other order the limits stop working,
-so the file stays outside the migrations folder, where `supabase db push` would run it too early.
+1. Revoke the chat key at the AI provider. Older Vercel deployments keep their variables, so deleting those is not enough. If another site, such as the portfolio, uses the same key, give that site its own key first.
+2. Delete the `CHAT_*` variables in Vercel, and `SUPABASE_SERVICE_ROLE_KEY` if it was added for the daily limit.
+3. Apply `supabase/migrations/20261225060000_remove_chat_counter.sql` to drop the daily counter.
 
 ### Guestbook and team access
 

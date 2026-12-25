@@ -1,4 +1,4 @@
-/* Recognize explicit commands before any network routing. No access to stored tasks. */
+/* Recognize explicit commands before searching the book. No access to stored tasks. */
 (() => {
   'use strict';
   function normalize(text) {
@@ -57,11 +57,5 @@
       return 'يدعو الكتاب قادة البنوك إلى فهم لغة الأعمال والتقنية معًا. ابدأ بمشكلة يواجهها العميل، ثم اتفق مع الفريق التقني على تغيير واحد وطريقة لقياس أثره.';
     return '';
   }
-  function preview(outcome) {
-    if (!outcome || outcome.preview || outcome.recallScope==='tool') return [];
-    return [(outcome.historical?'Saved result for this task, current edits excluded. ':'Latest completed result. ')+outcome.caption,
-      outcome.comparison?.summary && 'Change since the previous run. '+outcome.comparison.summary,
-      outcome.nextStep && 'Suggested step. '+outcome.nextStep].filter(Boolean);
-  }
-  window.AmrDialogue=Object.freeze({arabic,arabicHelp,resultIntent,guideCommand,preview});
+  window.AmrDialogue=Object.freeze({arabic,arabicHelp,resultIntent,guideCommand});
 })();

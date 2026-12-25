@@ -254,7 +254,7 @@ html[data-theme="light"] #amr-chat {
 @media (min-width: 700px) {
     /* On rotated phones use the width for all three composer groups instead
        of consuming a second line of an already shallow viewport. */
-    #amr-chat.amr-compact .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:empty):not(:has(.amr-reconnect:not([hidden]),.amr-stop-reply:not([hidden]))) {
+    #amr-chat.amr-compact .mascot-input-wrap:has(.amr-talk[hidden] + .amr-voice-status:empty) {
         display: grid; grid-template-columns: auto auto minmax(210px,1fr); gap: 4px;
     }
     #amr-chat.amr-compact .amr-data-bar { width: auto; }

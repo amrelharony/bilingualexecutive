@@ -123,18 +123,18 @@ export function mountVoice(dialog, react) {
     document.querySelectorAll('audio,video').forEach(e => { if (!e.paused) e.pause() })
     let engine
     try { engine = new Speech() }
-    catch { note.textContent = 'Dictation isn’t available. Type a question instead.'; return }
+    catch { note.textContent = 'Dictation isn’t available. Type instead.'; return }
     recognition = engine
     engine.lang = 'en-US'
     engine.onresult = event => {
       if (recognition !== engine) return
       input.value = [input.value.trim(),event.results[0][0].transcript].filter(Boolean).join(' ').slice(0,500)
       input.dispatchEvent(new Event('input'))
-      note.textContent = 'Check the words before sending.'
+      note.textContent = 'Check the words before you go on.'
     }
     engine.onerror = event => {
       if (recognition === engine) note.textContent = event.error === 'not-allowed'
-        ? 'Allow the microphone in browser settings or type a question.' : 'I couldn’t hear that. Try again or type your question.'
+        ? 'Allow the microphone in browser settings, or type instead.' : 'I couldn’t hear that. Try again, or type instead.'
     }
     engine.onend = () => {
       if (recognition !== engine) return
@@ -148,7 +148,7 @@ export function mountVoice(dialog, react) {
       mic.setAttribute('aria-pressed','true')
       note.textContent = 'Listening…'
       react('listen',{hold:true})
-    } catch { engine.onend(); note.textContent = 'Dictation couldn’t start. Type a question instead.' }
+    } catch { engine.onend(); note.textContent = 'Dictation couldn’t start. Type instead.' }
   }
   document.addEventListener('visibilitychange',() => { if (document.hidden) stop() })
   window.addEventListener('pagehide',stop)

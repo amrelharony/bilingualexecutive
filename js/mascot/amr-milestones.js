@@ -56,7 +56,7 @@
         const run=window.AmrAwareness?.visit?.();
         if (mode() !== 'playful' || !onOverview() || window.AmrRest?.active) return;
         if (run===3 || run===7) show('delight',run+' days in a row.',2,1850);
-        else if (!prior) show('welcome', 'Tap Amr to ask a question.', 2, 1200);
+        else if (!prior) show('welcome', 'Tap Amr to find a chapter or tool.', 2, 1200);
         else if (away >= 1800000) show('welcome-back', '', 2, 1100);
     }
     document.addEventListener('visibilitychange', () => {

@@ -33,7 +33,10 @@ window.ToolSearch = (() => {
         if (title === q) return 1000;
         if (synonyms.includes(q)) return 800;
         const content = [title,clean(group),clean(tool.desc),...synonyms].join(' ');
-        if (!terms.every(word => content.includes(word))) return -1;
+        // From the start of a word: “print” is not a search for “sprint”.
+        // A joined name may be typed in two words, such as “road map”.
+        const starts = word => (' ' + content).includes(' ' + word);
+        if (!terms.every(starts) && !starts(terms.join(''))) return -1;
         return (title.startsWith(q) ? 100 : title.includes(q) ? 50 : synonyms.some(s=>s.startsWith(q)) ? 25 : 0)
             + terms.filter(word => title.includes(word)).length;
     }

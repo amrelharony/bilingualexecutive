@@ -2,7 +2,8 @@ import {mountFigure} from './amr-figure.js'
 import {mountCarry} from '../js/mascot/amr-carry.js?v=air-1'
 import {lessonFor, lessons} from './amr-lessons.js'
 import {mountVoice} from './mentor-voice.js'
-import {bestPassage, passages, askBook, localIntent, cardNote, readingNote} from './mentor-answers.js'
+import {passages, localIntent, cardNote, readingNote} from './mentor-answers.js'
+import {searchBook, indexRows} from './mentor-search.js'
 
 function node(tag, text, cls) {
   const el = document.createElement(tag)
@@ -22,8 +23,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let current, advice = entry ? (app?.advice || getToolAdvice()) : null
   let selectionHeading, selectedPassage, preserveSelection=false
-  let lastReaction = -Infinity, returnTo, request, quiz, selection = '', timer
-  let previous = null, pendingAnswer = null
+  let lastReaction = -Infinity, returnTo, quiz, selection = '', timer
+  let previous = null
   const personalised = () => lessonFor(chapter, selectionHeading?.id || current?.id)
   const label = chapter ? 'Chapter '+chapter+' · '+title : title
   const dock = node('aside',null,'mentor-dock')
@@ -64,7 +65,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     <button class="mn-return">← Back to chat</button>
     <h3>Find a chapter or tool</h3>
     <input type="search" placeholder="Try capacity or chapter 8" aria-label="Search Book 2">
-    <p role="status"></p>
+    <p role="status" tabindex="-1"></p>
     <div class="mn-matches"></div>
   </section>
   <div class="mn-log" role="log" aria-label="Conversation with Amr" tabindex="0"></div>
@@ -72,12 +73,12 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   <div class="mn-audio" hidden><span role="status"></span><button data-pause>Pause</button><button data-stop>Stop</button></div>
   <form class="mn-input">
     <div class="mn-compose">
-      <button type="button" data-mic aria-label="Dictate a question" aria-pressed="false" title="Dictate a question"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/></svg></button>
-      <textarea aria-label="Question for Amr" placeholder="Ask about this book…" rows="1" maxlength="500"></textarea>
-      <button type="submit" class="mn-send" aria-label="Send question" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7m-7-6v14"/></svg></button>
+      <button type="button" data-mic aria-label="Dictate" aria-pressed="false" title="Dictate"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"/></svg></button>
+      <textarea aria-label="Find a chapter or tool" placeholder="Find a chapter or tool…" rows="1" maxlength="500"></textarea>
+      <button type="submit" class="mn-send" aria-label="Search" title="Search" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 4.5 4.5"/></svg></button>
     </div>
     <p class="mn-note" role="status"></p>
-    <small>Typed questions may use AI. Leave out private details.</small>
+    <small>What you type stays on this device.</small>
   </form>`
   document.body.append(dock,dialog)
   document.body.classList.add('with-mentor')
@@ -160,7 +161,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     track()
   })
   document.addEventListener('play',e=>{ if (e.target.matches('video')) react('popcorn') },true)
-  const offlineNote = 'Offline. Use the guidance and practice already loaded on this page.'
+  const offlineNote = 'You’re offline. Chat still works. A page you haven’t opened yet may not load.'
   window.addEventListener('offline',()=>{ if (dialog.open) note.textContent = offlineNote })
   window.addEventListener('online',()=>{ if (note.textContent===offlineNote) note.textContent='' })
   if (view === 'read' && article) {
@@ -206,21 +207,25 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     if (url) item.href = url
     else item.onclick = () => {
       voice.stop()
-      cancel()
       note.textContent = ''
       if (command==='browse') return browse()
       respond(command,text)
     }
     choices.append(item)
   }
-  function findMaterial(question) {
-    const local = bestPassage(question,excerpt)
-    if (local) return local.text
-    const item = bestPassage(question,lessons.map((lesson,i)=>({heading:chapters[i][0], text:lesson.takeaway})))
-    return item ? item.heading+' — '+item.text : null
+  // The text box finds a chapter or tool. During practice it takes an answer.
+  const sendIcon = send.querySelector('path')
+  const findIcon = sendIcon.getAttribute('d')
+  function labelInput() {
+    input.setAttribute('aria-label',quiz ? 'Your answer' : 'Find a chapter or tool')
+    input.placeholder = quiz ? 'Type your answer…' : 'Find a chapter or tool…'
+    send.title = quiz ? 'Compare my answer' : 'Search'
+    send.setAttribute('aria-label',send.title)
+    sendIcon.setAttribute('d',quiz ? 'm5 12 7-7 7 7m-7-6v14' : findIcon)
   }
   function optionsForPage() {
     choices.replaceChildren()
+    labelInput()
     if (quiz) {
       addAction('Show answer','solution')
       addAction('Back to help','welcome')
@@ -326,7 +331,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       source = 'Current worksheet'
       pose = advice.pose
     } else if (card) {
-      text = card.revealed ? 'You’re reviewing “'+card.question+'” Ask me to connect the answer to this chapter or try a practice question.' :
+      text = card.revealed ? 'You’re reviewing “'+card.question+'” Choose Explain card to connect the answer to this chapter, or Quiz me for a practice question.' :
         'Take a moment with “'+card.question+'” I can give you a hint before you flip the card.'
     } else if (lesson) {
       text = current || selection ? lesson.hint : lesson.welcome
@@ -334,8 +339,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       pose = 'read'
     } else if (view==='radar') text = 'Which risk do you need to test? Look at reach for a slow emergency stop, queue for a backlog, release for evidence, exit for supplier dependence or break-even for cost.'
     else if (view==='forge') text = 'What do you need to take to the next meeting? Build a service agreement, review rota, evidence plan, exit runbook or investment memo. Each builder gives you an editable example.'
-    else if (extra) text = extraGuides[extra.id] || excerpt[0]?.text || 'This section connects the ideas in the book. Choose a chapter or ask me how to apply one of the frameworks.'
-    else text = 'I’m Amr. Tell me where your team is getting stuck, or choose a starting point. I can walk you through a chapter, test your understanding or help interpret a result.'
+    else if (extra) text = extraGuides[extra.id] || excerpt[0]?.text || 'This section connects the ideas in the book. Choose a chapter, or search for one of the frameworks.'
+    else text = 'I’m Amr. Choose a starting point, or search for the place where your team is getting stuck. I can walk you through a chapter, test your understanding or help interpret a result.'
     addMessage(text || lesson?.takeaway || 'What decision would you like to work through?', 'amr',source)
     optionsForPage()
     if (action === 'choose') {
@@ -348,18 +353,18 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     previous = state()
     if (question && !dialog.contains(document.activeElement)) choices.querySelector('button,a')?.focus({preventScroll:true})
   }
-  function cancel() {
-    request?.abort()
-    request = null
-    pendingAnswer?.remove()
-    pendingAnswer = null
-    send.disabled = !input.value.trim()
-  }
-  async function ask(question) {
+  function ask(question) {
     voice.stop()
     note.textContent = ''
     const local = localIntent(question)
     if (local === 'browse') return browse()
+    if (local === 'welcome') return respond(local,question)
+    if (local === 'thanks') {
+      addMessage(question,'user')
+      addMessage('You’re welcome. Choose a button to keep going, or search for another chapter or tool.')
+      react('wave',true)
+      return
+    }
     if (local === 'card' && activeCard) return respond(local,question)
     if (local && chapter && (entry || !['result','change','field','how','book','scenario'].includes(local)) &&
         local!=='card' && (local!=='solution'||quiz)) return respond(local,question)
@@ -383,40 +388,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
       addAction('Open chapter '+n,null,link(n,'read'))
       return
     }
-    const guide = personalised()
-    const source = findMaterial(question)
-    const context = [label,worksheet?.description,guide?.takeaway,current?.textContent,guide?.hint,guide?.example,source,activeCard?.question,activeCard?.revealed && activeCard.answer].filter(Boolean).join('\n')
-    addMessage(question,'user')
-    if (!navigator.onLine) {
-      addMessage(source || guide?.hint || offlineNote,'amr','Book guidance · Offline')
-      optionsForPage()
-      return
-    }
-    const controller = new AbortController()
-    request = controller
-    send.disabled = true
-    pendingAnswer = addMessage('Checking the book…','waiting')
-    react('think',true)
-    const timeout = setTimeout(()=>controller.abort(),14500)
-    try {
-      const reply = await askBook(question,context,controller.signal)
-      if (request !== controller) return
-      pendingAnswer.remove()
-      addMessage(reply,'amr','AI answer')
-    } catch {
-      if (request !== controller) return
-      pendingAnswer.remove()
-      addMessage(source || guide?.hint || 'Try asking about delegation, review capacity or pilot costs. You can also choose a starting point below.', 'amr','Book guidance · AI unavailable')
-    } finally {
-      clearTimeout(timeout)
-      if (request === controller) {
-        request = pendingAnswer = null
-        send.disabled = !input.value.trim()
-        quiz = false
-        optionsForPage()
-        react('talk',true)
-      }
-    }
+    browse(question)
   }
   // Amr stands next to the open chat, never in it: beside the window, or on its
   // upper edge on a phone held upright. mentor.css decides which one fits.
@@ -448,10 +420,10 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     settings.hidden = true
     options.setAttribute('aria-expanded','false')
     $('.mn-stage').append(avatar)
-    avatar.setAttribute('aria-label','Go to question')
+    avatar.setAttribute('aria-label','Go to the text box')
     avatar.removeAttribute('aria-haspopup')
     avatar.removeAttribute('aria-controls')
-    avatar.title = 'Go to question'
+    avatar.title = 'Go to the text box'
     if (!navigator.onLine) note.textContent = offlineNote
     else if (note.textContent===offlineNote) note.textContent=''
     viewport()
@@ -466,7 +438,6 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   function finish() {
     voice.stop()
     window.AmrNaturalVoice?.forget()
-    cancel()
     dock.append(avatar)
     figure.converse()
     avatar.setAttribute('aria-label','Ask Amr')
@@ -495,7 +466,8 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   })
   dialog.oncancel = event => {
     event.preventDefault()
-    if (!catalog.hidden || !settings.hidden) return resetPanels(true)
+    if (!catalog.hidden) return closeCatalog()
+    if (!settings.hidden) return resetPanels(true)
     close()
   }
   $('.mn-close').onclick = close
@@ -504,10 +476,13 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     const link = e.target.closest('a[href]')
     if (link && history.state?.mentor && !e.defaultPrevented && e.button === 0 &&
         !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && !link.target &&
-        !link.hasAttribute('download') && link.origin === location.origin && link.href !== location.href) {
+        !link.hasAttribute('download') && link.origin === location.origin && (link.hash || link.href !== location.href)) {
       e.preventDefault()
       dialog.close()
       finish()
+      // A section of this page keeps the page open, so its chat marker goes first.
+      const {mentor,...clean} = history.state
+      history.replaceState(clean,'')
       location.replace(link.href)
       return
     }
@@ -584,11 +559,14 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     settings.scrollTop=0
     options.setAttribute('aria-expanded','true')
   }
-  let rows, readyGroups = 0
+  // Three groups of tools and the names in search-index.js load after the chapters.
+  let rows, readyGroups = 0, settled = 0, browseFrom, typing = false
   function filterCatalog() {
-    const words = search.value.toLowerCase().trim().split(/\s+/)
-    const visible = rows.filter(item => words.every(w=>item.search.includes(w)))
-    summary.textContent = visible.length ? visible.length+(visible.length===1 ? ' match' : ' matches') : 'No matches. Try a topic or chapter number.'
+    const {rows:visible, close:near, partial} = searchBook(search.value,rows,typing)
+    summary.textContent = visible.length
+      ? near ? 'Nothing matches every word. These come closest.'
+        : visible.length+(visible.length===1 ? ' match' : ' matches')+(partial ? ' so far' : '')
+      : settled<4 ? 'Searching…' : 'No matches. Try one topic, such as capacity, or a chapter number.'
     matches.replaceChildren()
     let group=''
     for (const item of visible) {
@@ -609,41 +587,69 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
         matches.append(link)
       }
     }
+    return visible.length || settled<4
   }
-  function browse() {
+  // The chapters and the page that is open. The rest arrives with its own file.
+  function loadCatalog() {
+    rows = []
+    let section
+    for (const el of article?.querySelectorAll('h2[id],h3,p:not(.source),li') || []) {
+      if (el.matches('h2')) rows.push(section = {group:'On this page',label:el.textContent.trim(),href:'#'+el.id,search:el.textContent,more:'',section:true})
+      else if (section) section.more += ' '+el.textContent
+    }
+    rows.push(...chapters.map(([name,desc],i)=>({
+      group:'Chapters',name,label:(i+1)+' · '+name,href:link(i+1,'read'),chapter:i+1,
+      search:name+' '+desc+' '+lessons[i].takeaway,
+      more:[lessons[i].hint,lessons[i].example,...Object.values(lessons[i].hints)].join(' ')
+    })))
+    const collect = (key,group) => mod => {
+      for (const [i,t] of mod[key].entries()) {
+        const n = t.chapter || i+1
+        rows.push({group, name:t.name, label:t.name+' · Ch. '+n, chapter:n,
+          search:group+' '+t.name+' '+t.description,
+          href:key==='tools' ? link(n,key) : '?view='+key+'&app='+t.id})
+      }
+      readyGroups++
+    }
+    const names = mod => {
+      for (const row of rows) if (row.group==='Chapters') row.topics = mod.topics[row.chapter-1].join(' ')
+      rows.push(...indexRows(mod,link,view==='read' ? {chapter,extra:extra?.id} : {}))
+    }
+    for (const load of [import('./tools.js').then(collect('tools','Chapter tools')), import('./radar.js').then(collect('radar','Radar')),
+      import('./forge.js').then(collect('forge','Forge')), import('./search-index.js').then(names)]) {
+      load.catch(()=>{}).then(()=>{
+        settled++
+        if (!catalog.hidden) filterCatalog()
+      })
+    }
+  }
+  function browse(query='') {
+    browseFrom = document.activeElement
     resetPanels()
     voice.stop()
     catalog.hidden=false
-    search.value=''
+    typing=false
+    // A question can have several lines. The search box holds one.
+    search.value=query.replace(/\s+/g,' ')
     catalog.scrollTop=0
-    catalog.querySelector('button').focus({preventScroll:true})
-    if (!rows) {
-      rows = chapters.map(([name,desc],i)=>({
-        group:'Chapters',label:(i+1)+' · '+name,href:link(i+1,'read'),
-        search:('chapter '+(i+1)+' '+name+' '+desc).toLowerCase()
-      }))
-      const collect = (key,group) => mod => {
-        for (const [i,t] of mod[key].entries()) {
-          const n = t.chapter || i+1
-          rows.push({group, label:t.name+' · Ch. '+n,
-            search:(group+' chapter '+n+' '+t.name+' '+t.description).toLowerCase(),
-            href:key==='tools' ? link(n,key) : '?view='+key+'&app='+t.id})
-        }
-        readyGroups++
-        if (!catalog.hidden) filterCatalog()
-      }
-      import('./tools.js').then(collect('tools','Chapter tools')).catch(()=>{})
-      import('./radar.js').then(collect('radar','Radar')).catch(()=>{})
-      import('./forge.js').then(collect('forge','Forge')).catch(()=>{})
-    }
-    filterCatalog()
+    if (!rows) loadCatalog()
+    const found = filterCatalog()
+    // A search from chat has its words already, so go to what it found.
+    const target = query ? summary : catalog.querySelector('button')
+    target.focus({preventScroll:true})
+    if (query) react(found ? 'guide' : 'think',true)
   }
-  $('[data-browse]').onclick = browse
-  search.oninput = filterCatalog
-  catalog.querySelector('button').onclick=()=>resetPanels(true)
+  function closeCatalog() {
+    resetPanels(true)
+    // Return a keyboard user to the control they left. On a phone the text box would raise the keyboard.
+    if (browseFrom?.isConnected && !browseFrom.disabled && browseFrom.offsetParent &&
+        (browseFrom!==input || matchMedia('(hover:hover)').matches)) browseFrom.focus({preventScroll:true})
+  }
+  $('[data-browse]').onclick = () => browse()
+  search.oninput = () => { typing=true; filterCatalog() }
+  catalog.querySelector('button').onclick = closeCatalog
   $('[data-clear]').onclick = () => {
     voice.stop()
-    cancel()
     input.value = ''
     send.disabled = true
     note.textContent=''
@@ -653,7 +659,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
     respond('welcome')
     options.focus({preventScroll:true})
   }
-  input.oninput = () => { send.disabled = !!request || !input.value.trim() }
+  input.oninput = () => { send.disabled = !input.value.trim() }
   input.onkeydown = e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault()
@@ -662,7 +668,7 @@ export function mountMentor({chapter, view, extra, chapters, tools, app, link, a
   }
   $('.mn-input').onsubmit = e => {
     e.preventDefault()
-    if (request || !input.value.trim()) return
+    if (!input.value.trim()) return
     const question = input.value.trim()
     input.value = ''
     send.disabled = true
@@ -819,7 +825,7 @@ const extraGuides = {
   '25':'Select a term and its definition to keep them together in chat. Try explaining that term to the person who accepts the work.',
   '26':'Start with the claim you need to check, then match it to the source, date and scope of the evidence.',
   '27':'Use these questions to plan a review with the accountable specialists. Record which evidence applies to the service you are actually deploying.',
-  '28':'Choose a term, follow it into the chapter, then ask me to explain that section or give an example.',
+  '28':'Choose a term, follow it into the chapter, then open chat there and choose This section or Example.',
   '29':'Choose the decision you need to make. Use Find a tool below to locate the worksheet, stress test or builder that fits it.',
   '30':'Use the figure or table title to find the relevant chapter. Ask what each comparison measures and which decision would change if the numbers moved.'
 }

@@ -953,7 +953,7 @@
         const field=make(body,'label','bridge-field','Your transcription');
         const note=make(field,'textarea');
         note.dir='auto';
-        note.rows=4;note.maxLength=500;note.placeholder='What would you like to ask Amr?';
+        note.rows=4;note.maxLength=500;note.placeholder='What does your note say?';
         note.spellcheck=false;note.autocomplete='off';
         note.setAttribute('autocorrect','off');
         function readNote(){
@@ -1019,7 +1019,7 @@
             try { await navigator.clipboard.writeText(note.value.trim()); if(note.isConnected) say('Text copied to your clipboard.'); }
             catch { if(note.isConnected) { note.select();say('Use your device’s Copy command.'); } }
         });
-        info('Review the message before sending. Only your transcription moves to chat.');
+        info('Your text opens as a draft in Challenge me. Only your transcription moves to chat.');
         scanCleanup=()=>{current++;clearImage();note.value='';};
     }
 

@@ -11,32 +11,22 @@ const guide = require('../js/mascot/amr-guide.js');
 const tutor = require('../js/mascot/amr-tutor.js');
 const read = name => readFileSync(join(__dirname, '..', name), 'utf8');
 
-function bookChat(reply) {
+function bookChat() {
     const window = {};
-    const fetch = async () => reply === undefined ? new Response('{}', {status:503}) :
-        new Response(reply.map(content => 'data: ' + JSON.stringify({choices:[{delta:{content}}]}) + '\n\n').join('') + 'data: [DONE]\n\n');
-    runInNewContext(read('js/mascot/book-chat.js'), {window, fetch, AbortController, TextDecoder, setTimeout, clearTimeout,
-        performance, localStorage:{getItem:() => null, setItem() {}, removeItem() {}}});
+    runInNewContext(read('js/mascot/book-chat.js'), {window, localStorage:{getItem:() => null, setItem() {}, removeItem() {}}});
     return window._BookChat;
 }
-const ask = (chat, question) => new Promise((done, fail) => chat.streamChat(question, null, answer => done(answer), fail));
 
-test('offline, a question outside the book gets the written fallback', async () => {
+test('a question outside the book gets no note', () => {
     const chat = bookChat();
     for (const question of ['What is the capital of France?', 'What is the weather in Cairo?', 'Who won the world cup?',
         'What is a squad?', 'Why is the sky blue?', 'Tell me about France', 'What happened in 2008?', 'What is an apple?',
-        'How do I open a bank account?', 'How do I reset my password?']) {
+        'How do I open a bank account?', 'How do I reset my password?', 'ما هو Kubernetes؟', 'ما معنى blockchain؟',
+        'كيف أستخدم Microsoft Excel؟', 'What does شكرا mean?', 'Explain the word شكرا please']) {
         assert.equal(chat.matchQuery(question).matches.length, 0, question);
-        assert.match(await ask(chat, question), /^I don't have a specific answer for that yet/, question);
+        assert.equal(chat.note(question), null, question);
+        assert.equal(chat.search(question, []).note, null, question);
     }
-});
-
-test('offline, the written fallback is in the language of the question', async () => {
-    const chat = bookChat();
-    for (const question of ['ما هو Kubernetes؟', 'ما معنى blockchain؟', 'كيف أستخدم Microsoft Excel؟'])
-        assert.match(await ask(chat, question), /^الدليل المحلي/, question);
-    for (const question of ['What does شكرا mean?', 'Explain the word شكرا please'])
-        assert.match(await ask(chat, question), /^I don't have/, question);
 });
 
 test('a question about the book still finds its own entry first', () => {
@@ -61,35 +51,9 @@ test('a question about the book still finds its own entry first', () => {
         assert.ok(first(question), question);
 });
 
-test('long numbers and table rows survive streaming, and a stuck phrase is still cut', async () => {
-    const stream = text => ask(bookChat(text.match(/[\s\S]{1,4}/g)), 'How big is the market?');
-    const trillion = 'Banks move about $1,000,000,000,000 a day through payment rails.';
-    assert.equal(await stream(trillion), trillion);
-    const table = '| A | B | C | D | E |\n| --- | --- | --- | --- | --- |\n| 1 | 0 | 0 | 0 | 0 |\n| Risk | Low | Low | Low | Low |\nPick B.';
-    assert.equal(await stream(table), table);
-    const stuck = await stream('Start with ' + 'the bank '.repeat(40));
-    assert.ok(stuck.length < 200, stuck);
-});
-
-// The chat window needs a whole page. Its two text helpers do not.
+// The chat window needs a whole page. Its text helper does not.
 const chatWindow = read('js/mascot/mascot-assistant.js');
-const cut = (from, to) => chatWindow.slice(chatWindow.indexOf(from), to ? chatWindow.indexOf(to) : chatWindow.lastIndexOf('})();'));
-const renderText = runInNewContext('(' + cut('function renderText(text) {') + ')');
-
-test('a numbered list keeps counting across blank lines', () => {
-    const starts = text => [...renderText(text).matchAll(/<ol start="(\d+)">(.*?)<\/ol>/g)].map(m => [Number(m[1]), m[2].match(/<li>/g).length]);
-    assert.deepEqual(starts('1. One\n\n2. Two\n\n3. Three'), [[1,1],[2,1],[3,1]]);
-    assert.deepEqual(starts('1. One\n2. Two\n3. Three'), [[1,3]]);
-    assert.deepEqual(starts('Risks:\n1. One\nMore detail.\n2. Two'), [[1,1],[2,1]]);
-    assert.deepEqual(starts('1. One\n1. Two'), [[1,2]], 'repeated ones are numbered by the list');
-});
-
-test('multiplication signs stay in a formula and italics still work', () => {
-    for (const formula of ['Value = 5 * 3 * 2 days.', 'Cost = 5*3*2.', 'a*b*c']) assert.equal(renderText(formula), formula);
-    assert.equal(renderText('This is *important* now'), 'This is <em>important</em> now');
-    assert.equal(renderText('(*note*) and **bold**'), '(<em>note</em>) and <strong>bold</strong>');
-    assert.equal(renderText('* Pick *one* thing\n* Test it'), '<ul><li>Pick <em>one</em> thing</li><li>Test it</li></ul>');
-});
+const cut = (from, to) => chatWindow.slice(chatWindow.indexOf(from), chatWindow.indexOf(to));
 
 test('each message is laid out in its own language', () => {
     const window = {AmrCharacter:{language:text => {

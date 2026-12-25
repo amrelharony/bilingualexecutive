@@ -277,29 +277,10 @@ html[data-theme="light"] .mascot-panel { color-scheme: light; }
 .amr-data-bar {display:flex;align-items:center;gap:5px;justify-content:space-between;min-width:0;flex-wrap:wrap}
 .amr-data-bar button {color:var(--shell-accent);min-height:38px;font-size:.78rem;font-weight:600;padding:4px 7px;border-radius:10px}
 .amr-data-bar button:hover,.amr-data-bar button:focus-visible {background:var(--shell-selected)}
+.amr-data-bar > span {flex:1;min-width:0;color:var(--shell-muted);font-size:.78rem;line-height:1.3;padding:4px 7px}
 .amr-data-bar i {margin-inline-end:7px}
-.amr-route::after {content:' ›';margin-inline-start:4px}
-.amr-reconnect,.amr-stop-reply {text-decoration:underline}
 .amr-compact .amr-data-bar {width:100%;flex-wrap:nowrap}
 .amr-compact .amr-data-bar button {min-height:32px;padding-block:2px}
-#amr-chat-privacy {background:var(--shell-fill);color:var(--shell-ink);border:1px solid var(--shell-line);border-radius:22px;padding:16px;margin:auto;width:min(428px,calc(100% - 20px));max-height:calc(100dvh - 24px);font-size:.92rem;line-height:1.5}
-#amr-chat-privacy[open] {display:flex;flex-direction:column;gap:12px}
-#amr-chat-privacy::backdrop {background:rgb(9 29 34 / .58)}
-#amr-chat-privacy header {display:flex;align-items:center;justify-content:space-between;gap:12px}
-#amr-chat-privacy h2 {font-size:1.38rem;font-family:Georgia,serif;font-weight:700}
-#amr-chat-privacy h3 {font-weight:700}
-#amr-chat-privacy button {min-height:44px;border-radius:12px;padding:7px 13px;background:var(--shell-selected);color:var(--shell-ink);font-weight:650;font-size:.88rem;flex:none}
-#amr-chat-privacy button:disabled {opacity:.6}
-#amr-chat-privacy header button {font-size:1.45rem;min-width:44px;line-height:1}
-#amr-chat-privacy .amr-data-done {background:var(--shell-action);color:var(--shell-action-ink)}
-.amr-data-options {overflow:auto;overscroll-behavior:contain;min-height:0;padding-inline:3px;overflow-wrap:anywhere}
-.amr-data-options label {display:flex;align-items:center;gap:10px;min-height:46px;font-weight:650;cursor:pointer}
-.amr-data-options input {width:20px;height:20px;flex:none;accent-color:var(--shell-action)}
-.amr-data-options section {margin-top:12px;border-top:1px solid var(--shell-line);padding-top:12px}
-.amr-data-options p,.amr-data-preview {font-size:.86rem;color:var(--shell-muted);margin:4px 0 10px}
-.amr-data-preview {white-space:pre-line;background:var(--shell-bg);padding:10px;border-radius:10px;color:var(--shell-ink)}
-.amr-data-options button {margin-bottom:5px}
-.amr-data-options [hidden] {display:none!important}
 html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack .toast-v2:not([data-operational])){display:none!important}
 @media (prefers-reduced-motion:reduce){.mascot-notify-bubble,.toast-stack .toast-v2:not([data-operational]){display:none!important}}
 .mascot-panel :is(.mascot-input,.amr-tool-query input)::placeholder { color: var(--shell-muted) !important; opacity: 1; }
@@ -311,6 +292,10 @@ html[data-amr-mode="quiet"] :is(.mascot-notify-bubble,.toast-stack .toast-v2:not
 .amr-tool-finder { background: var(--shell-bg); }
 .amr-tool-query { display: flex; align-items: center; padding-inline: 13px 2px; background: var(--shell-fill); border: 1px solid var(--shell-line); border-radius: 12px; color: var(--shell-accent); }
 .amr-tool-count { margin: 17px 1px 9px; color: var(--shell-muted); font-size: .84rem; }
+.amr-tool-count:focus { outline: none; }
+.amr-book-note { margin-bottom: 12px; padding: 11px 13px 13px; border: 1px solid var(--shell-line); border-radius: 13px; background: var(--shell-selected); color: var(--shell-ink); font-size: .92rem; line-height: 1.5; }
+.amr-book-note .highlight { color: var(--shell-accent); font-weight: 700; }
+.amr-book-note small { display: block; margin-bottom: 4px; color: var(--shell-accent); font-size: .78rem; font-weight: 650; }
 .amr-tool-matches { overflow: hidden; border-radius: 13px; border: 1px solid var(--shell-line); background: var(--shell-fill); }
 .amr-tool-matches:empty { display: none; }
 .amr-tool-matches a { grid-template-columns: minmax(0,1fr) auto 16px; text-decoration: none; }

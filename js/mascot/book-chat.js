@@ -1,10 +1,7 @@
-// Amr's chat engine for The Bilingual Executive.
-// Exposes window._BookChat with the interface the mascot expects:
-//   matchQuery, getFollowUps, TOPICS, llmReady, llmLoading, serverAvailable,
-//   rateLimits, chatHistory, clearHistory, streamChat.
-// Strategy: server LLM (/api/chat → OpenClaw gateway) → fallback to local keyword KB.
-// No login required; the server enforces rate limits. Adapted from the
-// personal-site chatbot-llm.js (KB + scoring + SSE streaming reused verbatim).
+// Amr's guide to The Bilingual Executive.
+// Exposes window._BookChat: ready-written notes about the book, a search over
+// its chapters, follow-up topics and the boardroom rehearsal.
+// Every answer is written in this file. Nothing the reader types leaves the page.
 (function () {
   'use strict';
 
@@ -43,6 +40,7 @@
     { keys: ['chapter 10', 'future bank', 'future', 'continuous adaptation', 'autonomous finance', 'aria', 'chapter ten', 'ch10'], cat: 'chapter', answer: H('<strong>Ch.10 — The Future Bank:</strong> a <span class="highlight">Continuous Adaptation Machine</span> built on real-time data, trusted data, API connectivity, and automated compliance — the architecture behind "Aria," the AI agent from the prologue.') },
 
     // ── KEY FRAMEWORKS / TOOLS ──
+    { keys: ['key frameworks', 'frameworks', 'framework'], cat: 'framework', answer: H('The book\'s main frameworks are the <strong>Green Light Test</strong> for choosing a project, the <strong>Lighthouse Strategy</strong> for proving it, the <strong>Agile Data Governance Matrix</strong> and <strong>Data Contracts</strong> for trusted data, and <strong>value streams</strong> for funding lasting teams.') },
     { keys: ['green light', 'goldilocks', 'value test', 'feasibility', 'ecosystem', 'project filter', 'which project'], cat: 'framework', answer: H('The <strong>Green Light Test</strong> is a 10-point Goldilocks-Zone filter in three parts: <span class="highlight">Value</span> (does it matter?), <span class="highlight">Feasibility</span> (can we build it?), and <span class="highlight">Ecosystem</span> (can we protect it?). 10/10 = green light, 8–9 = amber, &lt;8 = red. If you can\'t check all 10, choose a different project.') },
     { keys: ['three risks', 'existential', 'dumb pipe', 'missing bench', 'board risks', 'risks'], cat: 'framework', answer: H('The board must monitor three existential risks: <span class="highlight">Dumb Pipe</span> (you become invisible infrastructure others profit on), <span class="highlight">Data Swamp</span> (your goldmine is unusable), and <span class="highlight">Missing Bench</span> (you lack the talent to adapt).') },
     { keys: ['data as a product', 'data product', 'product thinking', 'data is the product'], cat: 'framework', answer: H('Treat <strong>Data as a Product</strong>: it has owners, consumers, SLAs, and quality contracts — not a byproduct dumped in a warehouse. This is the antidote to the Data Swamp.') },
@@ -138,7 +136,7 @@
     if (!query || !query.trim()) return { matches: [], confidence: 'welcome', topScore: 0 };
     var q = query.toLowerCase().replace(/[?!.,;:'’"؟،؛]/g, '').replace(/ـ/g, ' ').trim();
     if (/^(who are you|what(?:s| is) your name|introduce yourself)$/.test(q)) {
-      return { matches: [{ entry: { cat: 'overview', answer: 'I’m <strong>Amr</strong>, your illustrated companion to <em>The Bilingual Executive</em>. Ask me about a chapter, a framework, or how to use one of the book’s tools.' }, score: 20 }], confidence: 'high', topScore: 20 };
+      return { matches: [{ entry: { cat: 'overview', answer: 'I’m <strong>Amr</strong>, your illustrated companion to <em>The Bilingual Executive</em>. Look up a chapter, a framework or one of the book’s tools here, or pick a mode to practise.' }, score: 20 }], confidence: 'high', topScore: 20 };
     }
     // "Who" or "why" can only support a subject the book covers. One loose word is
     // enough when it is the whole subject, or specific, such as "sprints" or "parallel".
@@ -203,7 +201,7 @@
     return all.slice(0, 4);
   }
 
-  // A short, local rehearsal. Keep the pitch out of server prompts, chat history and device sync.
+  // A short, local rehearsal. Keep the pitch out of storage and device sync.
   // Each role tests a different pair of decisions, then asks for an accountable next step.
   const roles = {
     cfo: {
@@ -334,261 +332,147 @@
   }
 
   // ═══════════════════════════════════════════════════
-  // SERVER-SIDE STREAMING (primary path → OpenClaw via /api/chat)
+  // SEARCH OVER THE CHAPTERS AND THE NOTES ABOVE
   // ═══════════════════════════════════════════════════
-  var _serverAvailable = true; // assume up until proven otherwise
-  var _rateLimits = { daily: 0, dailyMax: 25, weekly: 0, weeklyMax: 100, monthly: 0, monthlyMax: 300 };
-  var _chatHistory = [];
-  var MAX_HISTORY = 10;
-  var _historyStorageKey = 'bilingual_book_chat_history';
-  var _retryAt = 0;
-  var _historyVersion = 0;
-  var historyExpires = 0, expiryTimer;
-  var historyLifetime = 7 * 24 * 60 * 60 * 1000;
+  // Words that ask for something without naming it.
+  var FILLER = /^(?:find|show|give|get|got|need|want|like|help|search|look|looking|open|read|use|using|make|take|have|has|had|any|some|all|more|most|much|many|best|good|way|ways|into|than|then|so|but|not|instead|between|difference|different|mean|means|called|say|says|said|happen|happens|happened|every|book|books|chapter|chapters|tool|tools|thing|things|im|ive|id|lets|dont|cant|summari[sz]e|explore|explains|covers?|covered|talks?|discuss(?:es)?|deals?|mentions?|describes?|teach(?:es)?)$/;
+  var NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+  var ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+  var NUMBER = '(?:\\d{1,2}|' + NUMBERS.join('|') + ')\\b';
+  var ORDINAL = new RegExp('\\b(\\d{1,2}(?=st|nd|rd|th)|' + ORDINALS.join('|') + '|last|final)(?:st|nd|rd|th)? chapter\\b', 'g');
+  // "chapter 2", "chapter 2 and 3", "chapters 2 3 5" and "chapters 2 to 5".
+  var CHAPTER = new RegExp('\\bchapters(?: (?:and |or |to )?' + NUMBER + ')+|\\bch(?:apter)?s? ?' + NUMBER + '(?: (?:and|or|to|vs|with) ' + NUMBER + ')*', 'g');
+  // The introduction Amr gives. These words name nothing in the book.
+  var IDENTITY = /^(?:who are you|what(?:s| is) your name|introduce yourself)$/;
+  var CONTENTS = /^(?:(?:the|all|all the|list|list of) )?(?:chapters|chapter list|table of contents|contents|toc)$/;
 
-  function armExpiry(timestamp) {
-    window.clearTimeout?.(expiryTimer);
-    historyExpires = timestamp + historyLifetime;
-    const remaining = historyExpires - Date.now();
-    if (remaining > 0) expiryTimer = window.setTimeout?.(activeHistory, remaining);
+  function fold(text) {
+    return String(text || '').normalize('NFKC').toLowerCase().replace(/<[^>]+>/g, ' ').replace(/['’]/g, '')
+      .replace(/ـ/g, ' ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   }
-  function activeHistory() {
-    if (historyExpires && Date.now() >= historyExpires) {
-      _chatHistory = [];
-      historyExpires = 0;
-      // A different tab may have saved a new conversation in the meantime.
-      // Never adopt it as part of a previously authorised turn.
-      try {
-        const raw = localStorage.getItem(_historyStorageKey);
-        if (raw && Date.now() - JSON.parse(raw)?.timestamp >= historyLifetime)
-          localStorage.removeItem(_historyStorageKey);
-      } catch (_) {}
-      window.dispatchEvent?.(new Event('amr-chat-expired'));
-    }
-    return _chatHistory;
+  // "How do I improve data quality?" is a search for "improve data quality".
+  // An English term in an Arabic sentence is the part this English book can match.
+  function searchWords(query) {
+    var words = fold(query).split(' ').filter(Boolean);
+    var latin = words.filter(function (w) { return !/[\u0600-\u06ff]/.test(w); });
+    if (latin.length) words = latin;
+    return words.filter(function (w) { return !ASKING.test(w) && !FILLER.test(w); })
+      .map(function (w) { return w.length > 3 ? w.replace(/s$/, '') : w; });
   }
-  window.addEventListener?.('pageshow', activeHistory);
-  window.addEventListener?.('focus', activeHistory);
-  window.document?.addEventListener('visibilitychange', activeHistory);
-
-  function _loadHistory() {
-    try {
-      var stored = localStorage.getItem(_historyStorageKey);
-      _chatHistory = [];
-      historyExpires = 0;
-      if (stored) {
-        var parsed = JSON.parse(stored);
-        if (parsed && Array.isArray(parsed.messages)) {
-          if (!Number.isSafeInteger(parsed.timestamp) || parsed.timestamp>Date.now() || Date.now()-parsed.timestamp>=historyLifetime) {
-            localStorage.removeItem(_historyStorageKey);
-            return;
-          }
-          armExpiry(parsed.timestamp);
-          _chatHistory = parsed.messages.filter(function (m) {
-            return m && (m.role==='user'||m.role==='assistant') && typeof m.content==='string';
-          }).slice(-MAX_HISTORY * 2);
-        }
-      }
-    } catch (_) {}
+  // A word matches from its start, so "sprint" finds "sprints". A short word matches whole.
+  function mentions(text, word) {
+    if (word.length < 4) return (' ' + text + ' ').indexOf(' ' + word + ' ') >= 0;
+    return (' ' + text).indexOf(' ' + word) >= 0;
   }
 
-  function _saveHistory() {
-    const timestamp=Date.now();
-    armExpiry(timestamp);
-    try {
-      localStorage.setItem(_historyStorageKey, JSON.stringify({ messages: _chatHistory.slice(-MAX_HISTORY * 2), timestamp }));
-    } catch (_) {}
-  }
-
-  function _clearHistory() {
-    _historyVersion++;
-    historyExpires = 0;
-    _chatHistory = [];
-    try { localStorage.removeItem(_historyStorageKey); } catch (_) {}
-    window.dispatchEvent?.(new Event('amr-chat-cleared'));
-  }
-  window.addEventListener?.('storage', function (event) {
-    if (event.key===_historyStorageKey && event.newValue!==null) {
-      _loadHistory();
-      window.dispatchEvent(new Event('amr-chat-updated'));
-      return;
-    }
-    if ((event.key === null || event.key === _historyStorageKey) && event.newValue === null) {
-      _historyVersion++;
-      historyExpires = 0;
-      _chatHistory = [];
-      window.dispatchEvent(new Event('amr-chat-cleared'));
-    }
-  });
-
-  function _parseRateLimitHeaders(headers) {
-    _rateLimits = {
-      daily: parseInt(headers.get('x-ratelimit-daily') || '0', 10),
-      dailyMax: parseInt(headers.get('x-ratelimit-daily-max') || '25', 10),
-      weekly: parseInt(headers.get('x-ratelimit-weekly') || '0', 10),
-      weeklyMax: parseInt(headers.get('x-ratelimit-weekly-max') || '100', 10),
-      monthly: parseInt(headers.get('x-ratelimit-monthly') || '0', 10),
-      monthlyMax: parseInt(headers.get('x-ratelimit-monthly-max') || '300', 10)
-    };
-  }
-
-  function _detectRepetition(text) {
-    var tail = text.slice(-80);
-    for (var len = 2; len <= 20; len++) {
-      var pat = tail.slice(-len);
-      if (!/\p{L}/u.test(pat) || pat.indexOf('|') >= 0) continue; // 1,000,000,000,000 and table rows are not loops
-      var count = 0;
-      for (var i = tail.length - len; i >= 0; i -= len) {
-        if (tail.slice(i, i + len) === pat) count++; else break;
-      }
-      if (count >= 4) return true;
-    }
-    return false;
-  }
-
-  function _trimRepetition(text) {
-    var tail = text.slice(-80);
-    for (var len = 2; len <= 20; len++) {
-      var pat = tail.slice(-len);
-      if (!/\p{L}/u.test(pat) || pat.indexOf('|') >= 0) continue; // 1,000,000,000,000 and table rows are not loops
-      var count = 0;
-      for (var i = tail.length - len; i >= 0; i -= len) {
-        if (tail.slice(i, i + len) === pat) count++; else break;
-      }
-      if (count >= 4) {
-        var cutFrom = text.length - (count * len);
-        var trimmed = text.slice(0, cutFrom).replace(/\s+$/, '');
-        if (trimmed.charAt(trimmed.length - 1) === ',') trimmed = trimmed.slice(0, -1).replace(/\s+$/, '');
-        return trimmed + '.';
-      }
-    }
-    return text;
-  }
-
-  // Build grounding context from the local KB so the LLM has book facts
-  function _buildContext(kbResult) {
-    var context = '';
-    if (kbResult.matches.length) {
-      kbResult.matches.forEach(function (m) {
-        context += m.entry.answer.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() + '\n\n';
+  // One way to write a chapter number: “chapters 2-4”, “chapter no. 8”, “الفصل ٨”
+  // and “first three chapters” become “chapters 2 to 4”, “chapter 8”, “chapter 8”
+  // and “chapters 1 to 3”.
+  function plainNumbers(query, last) {
+    return fold(String(query || '').replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 0x660; })
+      .replace(/(\d)\s*[-–—]\s*(?=\d)/g, '$1 to ').replace(/&/g, ' and '))
+      .replace(/\b(?:through|thru|until|till)\b/g, 'to')
+      .replace(/(^| )(?:ال)?(?:فصل|فصول)(?= |$)/g, '$1chapter')
+      .replace(/\b(ch(?:apters?)?) (?:no|num|number|numbers|رقم) /g, '$1 ')
+      .replace(new RegExp('\\b(first|last|final) (' + NUMBER + ') chapters?\\b', 'g'), function (_, side, word) {
+        var n = Math.min(Number(word) || NUMBERS.indexOf(word) + 1, last);
+        return side === 'first' ? 'chapters 1 to ' + n : 'chapters ' + (last - n + 1) + ' to ' + last;
       });
-    }
-    return context.trim();
   }
 
-  function _kbFallback(question, onDone) {
-    var result = matchQuery(question);
-    var html;
-    if (result.matches.length) {
-      html = result.matches.map(function (m) { return m.entry.answer; }).join('<br><br>');
-    } else {
-      html = "I don't have a specific answer for that yet. Try asking about the book's <strong>chapters</strong>, <strong>frameworks</strong>, the <strong>Green Light test</strong>, or <strong>who it's for</strong>.";
-    }
-    // An English question may quote one Arabic word, and an Arabic one may name a long English term. Count words.
-    var arabic = (question.match(/[\u0600-\u06ff]+/g) || []).length;
-    if (arabic && arabic >= (question.match(/[a-z]+/gi) || []).length && !result.matches.length) {
-      html = window.AmrDialogue?.arabicHelp(question) ||
-        'الدليل المحلي متاح الآن. جرّب «لخص الكتاب» أو «ارشدني» أو «اعرض آخر نتيجة» داخل الأداة. أعد الاتصال للأسئلة الأخرى.';
-    }
-    if (onDone) onDone(html, result, { source: 'kb' });
-  }
-
-  async function streamServerLLM(question, onChunk, onDone, onError, readingContext, taskHistory, signal) {
-    if (signal?.aborted) return;
-    var version = _historyVersion;
-    var kbResult = matchQuery(question);
-    var turns = taskHistory || activeHistory();
-    var body = {
-      message: question.slice(0, 500),
-      history: turns.slice(-MAX_HISTORY),
-      context: [readingContext, _buildContext(kbResult)].filter(Boolean).join('\n\n')
-    };
-
-    var controller = new AbortController();
-    var cancel = function () { controller.abort(); };
-    signal?.addEventListener('abort', cancel, {once:true});
-    var timeoutId = setTimeout(function () { controller.abort(); }, 35000);
-
-    try {
-      var res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: controller.signal
+  // The chapters a search asks for by number, in the order it names them.
+  function askedChapters(query, last) {
+    var q = plainNumbers(query, last);
+    var ids = [];
+    var add = function (id) { if (ids.indexOf(id) < 0) ids.push(id); };
+    var value = function (word) { return Number(word) || NUMBERS.indexOf(word) + 1; };
+    (q.match(CHAPTER) || []).forEach(function (text) {
+      var words = text.replace(/^ch(?:apter)?s? ?/, '').split(' ');
+      words.forEach(function (word, i) {
+        if (!value(word)) return;
+        if (words[i - 1] === 'to') for (var id = value(words[i - 2]) + 1; id < value(word); id++) add(id);
+        add(value(word));
       });
-      clearTimeout(timeoutId);
-
-      _parseRateLimitHeaders(res.headers);
-
-      if (res.status === 429) { if (onError) onError(new Error('rate_limited')); return; }
-      if (res.status === 503 || res.status === 502) { _serverAvailable = false; if (onError) onError(new Error('server_unavailable')); return; }
-      if (!res.ok || !res.body) { if (onError) onError(new Error('server_error_' + res.status)); return; }
-
-      var reader = res.body.getReader();
-      var decoder = new TextDecoder();
-      var fullText = '';
-      var tokenCount = 0;
-      var buffer = '';
-      var t0 = performance.now();
-
-      while (true) {
-        timeoutId = setTimeout(cancel, 35000);
-        var chunk = await reader.read();
-        clearTimeout(timeoutId);
-        if (signal?.aborted || version !== _historyVersion) return;
-        if (chunk.done) break;
-        buffer += decoder.decode(chunk.value, { stream: true });
-        var lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        for (var i = 0; i < lines.length; i++) {
-          var line = lines[i].trim();
-          if (!line || line.indexOf('data: ') !== 0) continue;
-          var data = line.slice(6);
-          if (data === '[DONE]') continue;
-          try {
-            var parsed = JSON.parse(data);
-            var content = parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content;
-            if (content) {
-              fullText += content;
-              tokenCount++;
-              if (_detectRepetition(fullText)) { fullText = _trimRepetition(fullText); break; }
-              if (onChunk) onChunk(fullText, tokenCount);
-            }
-          } catch (_) {}
-        }
-      }
-
-      var elapsed = (performance.now() - t0) / 1000;
-      var tokPerSec = elapsed > 0 ? Math.round(tokenCount / elapsed) : 0;
-
-      if (!fullText.trim()) { if (onError) onError(new Error('empty_response')); return; }
-
-      // Another tab may have appended a turn during this stream. Merge with the
-      // latest retained history and never write an earlier version after clear.
-      if (!taskHistory) {
-        _loadHistory();
-        if (version !== _historyVersion || signal?.aborted) return;
-        turns=_chatHistory;
-      }
-      turns.push({ role: 'user', content: question }, { role: 'assistant', content: fullText });
-      if (turns.length > MAX_HISTORY * 2) turns.splice(0, turns.length - MAX_HISTORY * 2);
-      // Result discussions belong to the current task and visit. General book conversations retain their history.
-      if (!taskHistory) _saveHistory();
-
-      _serverAvailable = true;
-      _retryAt = 0;
-      if (onDone) onDone(fullText, kbResult, { tokenCount: tokenCount, tokPerSec: tokPerSec, model: 'OpenClaw', source: 'server' });
-    } catch (err) {
-      clearTimeout(timeoutId);
-      if (signal?.aborted || version !== _historyVersion) return;
-      if (onError) onError(err && err.name === 'AbortError' ? new Error('server_timeout') : err);
-    } finally {
-      clearTimeout(timeoutId);
-      signal?.removeEventListener('abort',cancel);
-    }
+    });
+    q.replace(ORDINAL, function (_, word) {
+      add(word === 'last' || word === 'final' ? last : Number(word) || ORDINALS.indexOf(word) + 1);
+    });
+    return ids;
   }
 
-  _loadHistory();
+  function chapterEntry(id) {
+    return KB.find(function (entry) { return entry.keys[0] === 'chapter ' + id; });
+  }
+  // The chapters an entry names itself, such as "(Ch.4 & 6)". None is inferred.
+  function chaptersOf(entry) {
+    var own = /^chapter (\d+)$/.exec(entry.keys && entry.keys[0]);
+    if (own) return [Number(own[1])];
+    if (['framework', 'concept', 'practical'].indexOf(entry.cat) < 0) return [];
+    var cited = entry.answer.match(/\(Ch\.\d+(?: &(?:amp;)? \d+)?\)/g) || [];
+    return cited.join(' ').match(/\d+/g)?.map(Number) || [];
+  }
+  function asNote(entry) {
+    return entry ? { cat: entry.cat, answer: entry.answer, chapters: chaptersOf(entry) } : null;
+  }
+  // The note behind a suggested topic.
+  function note(question) {
+    var match = matchQuery(question).matches[0];
+    return match ? asNote(match.entry) : null;
+  }
+
+  function search(query, chapters) {
+    var q = fold(query);
+    var words = IDENTITY.test(q) ? [] : searchWords(query);
+    var asked = askedChapters(query, (chapters || []).length);
+    var rows = (chapters || []).map(function (chapter) {
+      var entry = chapterEntry(chapter.id);
+      var cited = KB.filter(function (e) { return e !== entry && chaptersOf(e).indexOf(chapter.id) >= 0; });
+      var title = fold(chapter.title);
+      var keys = [entry].concat(cited).filter(Boolean).map(function (e) { return e.keys.map(fold).join(' '); }).join(' ');
+      var text = fold(chapter.desc) + ' ' + fold(entry && entry.answer);
+      var named = 0, hits = 0, score = 0;
+      words.forEach(function (word) {
+        var points = mentions(title, word) ? 10 : mentions(keys, word) ? 5 : mentions(text, word) ? 2 : 0;
+        if (points) hits++;
+        if (points > 2) named++;
+        score += points;
+      });
+      if (words.length && title.indexOf(words.join(' ')) >= 0) score += 10;
+      return { chapter: chapter, hits: hits, named: named, score: score };
+    });
+    var best = function (list, limit) {
+      return list.sort(function (a, b) { return b.hits - a.hits || b.score - a.score; }).slice(0, limit)
+        .map(function (row) { return row.chapter; });
+    };
+    var exact = CONTENTS.test(q) ? rows.map(function (row) { return row.chapter; }) :
+      asked.length ? asked.map(function (id) { return (chapters || []).find(function (chapter) { return chapter.id === id; }); }).filter(Boolean) :
+      !words.length ? [] : best(rows.filter(function (row) { return row.hits === words.length; }), 3);
+    // Offered only when nothing matches every word. One shared word is a coincidence.
+    var close = asked.length ? [] : best(rows.filter(function (row) { return row.named && row.hits > 1 && row.hits * 3 >= words.length; }), 2);
+
+    // A note appears when it covers every word, never as a guess. "What is the
+    // book about?" names nothing else, so the matcher above decides.
+    var found = asked.length ? (asked.length === 1 ? asNote(chapterEntry(asked[0])) : null) : !words.length && matchQuery(q).confidence !== 'low' ? note(q) : null;
+    if (words.length && !asked.length) {
+      var hit = rank(q).find(function (row) {
+        var text = fold(row.entry.keys.join(' ') + ' ' + row.entry.answer);
+        return row.score >= 8 && words.every(function (word) { return mentions(text, word); });
+      });
+      found = hit ? asNote(hit.entry) : null;
+      // The note names its own chapters. Another one joins them only when the
+      // words are in its title or topics, not somewhere in its text.
+      if (found && found.chapters.length) {
+        var named = rows.filter(function (row) { return row.named === words.length; }).map(function (row) { return row.chapter; });
+        var own = found.chapters.map(function (id) { return (chapters || []).find(function (chapter) { return chapter.id === id; }); }).filter(Boolean);
+        exact = own.concat(exact.filter(function (chapter) { return own.indexOf(chapter) < 0 && named.indexOf(chapter) >= 0; })).slice(0, 3);
+      }
+    }
+    return { words: words, asked: asked, note: found, chapters: exact, closeChapters: close };
+  }
+
+  // Earlier versions kept the last conversation in this browser for a week.
+  // Nothing shows it any more, so remove what is left.
+  try { localStorage.removeItem('bilingual_book_chat_history'); } catch (_) {}
 
   // ═══════════════════════════════════════════════════
   // PUBLIC API (consumed by mascot-assistant.js)
@@ -597,32 +481,11 @@
     answerParts,
     boardroomRoles: Object.entries(roles).map(([id, {title, focus}]) => ({id, title, focus})),
     rehearse,
-    matchQuery: matchQuery,
-    getFollowUps: getFollowUps,
-    TOPICS: TOPICS,
-    get llmReady() { return false; },     // no in-browser LLM in the Book App
-    get llmLoading() { return false; },
-    get serverAvailable() { return _serverAvailable; },
-    get rateLimits() { return _rateLimits; },
-    get chatHistory() { return activeHistory(); },
-    clearHistory: _clearHistory,
-    get canTryOnline() { return _serverAvailable || Date.now() >= _retryAt; },
-    reconnect: function () { _retryAt=0; },
-
-    // Primary: server streaming (OpenClaw) → fallback: local KB
-    streamChat: async function (question, onChunk, onDone, onError, readingContext, taskHistory, signal, localOnly = false) {
-      if (signal?.aborted) return;
-      if (!localOnly && (_serverAvailable || Date.now() >= _retryAt)) {
-        await streamServerLLM(question, onChunk, onDone, function (err) {
-          if (signal?.aborted) return;
-          if (err && err.message === 'rate_limited') { if (onError) onError(err); return; }
-          _serverAvailable = false;
-          _retryAt = Date.now() + 8000;
-          _kbFallback(question, onDone);
-        }, readingContext, taskHistory, signal);
-        return;
-      }
-      _kbFallback(question, onDone);
-    }
+    matchQuery,
+    getFollowUps,
+    note,
+    chapterNote: id => asNote(chapterEntry(id)),
+    search,
+    TOPICS
   };
 })();

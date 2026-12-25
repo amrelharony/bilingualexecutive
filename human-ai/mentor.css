@@ -47,7 +47,6 @@ html.mn-open .mentor-dock { visibility:hidden; }
 .mn-message { margin:0 auto .85rem 0; width:fit-content; max-width:96%; padding:1rem 1rem .3rem; background:var(--mn-panel); border:1px solid var(--line); border-radius:5px 17px 17px; font-size:1rem; line-height:1.55; overflow-wrap:anywhere; }
 .mn-message p { white-space:pre-line; }
 .mn-message.mn-user { color:white; background:var(--mn-surface); margin-left:auto; margin-right:0; border-color:transparent; border-radius:17px 17px 5px; padding:.65rem 1rem; }
-.mn-message.mn-waiting { padding:.6rem .9rem; color:var(--muted); }
 .mn-meta { display:flex; align-items:center; margin-top:.45rem; border-top:1px solid var(--line); gap:.7rem; }
 .mn-meta button { padding:0 .25rem; }
 .mn-meta small { font-size:.76rem; color:var(--muted); line-height:1.3; }
@@ -61,6 +60,7 @@ html.mn-open .mentor-dock { visibility:hidden; }
 .mn-compose { display:flex; gap:.25rem; align-items:center; border:1px solid var(--line); padding:.3rem; border-radius:16px; }
 .mn-compose textarea { background:none; padding:.55rem .35rem; width:100%; min-width:0; color:var(--ink); border:0; font:400 1rem/1.45 var(--sans); resize:none; }
 .mn-compose textarea::placeholder { color:var(--muted); opacity:1; }
+@media (max-width:339px) { .mn-compose textarea::placeholder { font-size:.88rem; } }
 #mentor-chat .mn-compose button { display:grid; place-items:center; width:44px; flex:none; border-radius:12px; }
 #mentor-chat .mn-send,#mentor-chat [data-mic][aria-pressed="true"] { background:var(--mn-surface); color:white; }
 .mn-note:not(:empty),#mn-prefs p { padding:.45rem 0; font-size:.86rem; color:var(--muted); }
@@ -154,6 +154,7 @@ html.mn-open .mentor-dock { visibility:hidden; }
 #mn-browse h3 { margin:.25rem 0 .8rem; }
 #mn-browse p { margin:.5rem 0; font-size:.93rem; color:var(--muted); }
 #mn-browse h4 { margin-top:1rem; }
+#mn-browse [role=status]:focus { outline:none; }
 .mn-matches a { display:block; padding:.75rem .2rem; min-height:46px; border-bottom:1px solid var(--line); font-weight:600; color:var(--teal); text-decoration:none; }
 .mn-matches a:hover { text-decoration:underline; }
 #mentor-chat .mn-log { scrollbar-gutter:stable; }
