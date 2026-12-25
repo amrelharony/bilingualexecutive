@@ -35,7 +35,7 @@ create policy guestbook_reactions_insert_anon
     for insert to anon, authenticated
     with check (
         length(user_id) between 1 and 80
-        and length(emoji) between 1 and 8
+        and length(emoji) between 1 and 9 -- 'lightbulb' is the longest that the table accepts
     );
 
 drop policy if exists guestbook_entries_delete_with_token   on public.guestbook_entries;
