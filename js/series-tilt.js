@@ -2,10 +2,7 @@
 // numbers, x and y, and hands them to whatever is on the screen: the live scenes
 // (series-art.js), the models (series-model.js), and the books, plates and medals below.
 //
-// Where the browser gives the readings freely, as Chrome on Android has done, the artwork leans
-// from the start. An iPhone, and a Chrome set to ask, hold them back until the reader has tapped
-// and agreed, so the button on the picture does that. Which of the two it is shows only in
-// whether readings arrive: both kinds of browser have requestPermission().
+// Even browsers with unrestricted readings wait for an explicit choice.
 // Turning tilt off lasts until it is turned on again. The choice is shared with Amr
 // (mascot/amr-tilt.js). Readings stay in this file: none is stored or sent.
 (() => {
@@ -13,7 +10,6 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
   const supported = touch && isSecureContext && !!api && !matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const asks = typeof api?.requestPermission === 'function';
   const reach = .3, limit = v => Math.max(-1, Math.min(1, v));
 
   const watchers = new Set();
@@ -25,11 +21,11 @@
     try { return localStorage.getItem(key) === 'off' ? 'off' : sessionStorage.getItem(key) || ''; } catch { return ''; }
   }
   const declined = () => stored() === 'off';
-  const wanted = () => supported && !still.matches && !declined();
-  function remember(on) {
-    if (window.AmrTilt) return window.AmrTilt.remember(on ? {orientation:true, motion:false} : false);
+  const wanted = () => supported && !still.matches && (window.AmrTilt ? !!window.AmrTilt.read()?.orientation : ['orientation','both'].includes(stored()));
+  function remember(on, motion = false) {
+    if (window.AmrTilt) return window.AmrTilt.remember(on ? {orientation:true, motion} : false);
     try {
-      sessionStorage.setItem(key, on ? 'orientation' : 'off');
+      sessionStorage.setItem(key, on ? (motion ? 'both' : 'orientation') : 'off');
       if (on) localStorage.removeItem(key); else localStorage.setItem(key, 'off');
     } catch {}
   }
@@ -90,15 +86,12 @@
   const find = () => { found = 0; for (const node of document.querySelectorAll(objects)) if (!known.has(node)) { known.add(node); near.observe(node); } };
   const growth = new MutationObserver(() => { found ||= setTimeout(find, 350); });
 
-  let silent = false, wait = 0;
-  function follow(again) {
+
+  function follow() {
     const on = wanted();
-    if (again === true && listening) { removeEventListener('deviceorientation', read); listening = false; }
     if (on !== listening) {
-      listening = on; level = null; asleep = false; live = false; silent = false; clearTimeout(wait);
+      listening = on; level = null; asleep = false; live = false;
       window[on ? 'addEventListener' : 'removeEventListener']('deviceorientation', read, {passive:true});
-      // No reading by now means that the browser wants to be asked, or that there is no sensor.
-      if (on) wait = setTimeout(() => { if (!live) { silent = true; paint(); } }, 900);
       if (on) { find(); growth.observe(document.body, {childList:true, subtree:true}); } else { growth.disconnect(); tx = ty = x = y = 0; share(); }
     }
     paint();
@@ -109,11 +102,17 @@
   button.innerHTML = '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9.4" y="5.4" width="9.2" height="17.2" rx="2"/><path class="tilt-arcs" d="M5.6 8.6C3.8 12 3.8 16 5.6 19.4M22.4 8.6c1.8 3.4 1.8 7.4 0 10.8"/><path class="tilt-bar" d="M5 23 23 5"/></svg><span></span>';
   const word = button.lastChild; let note = 0, busy = false;
   const places = new Set();
-  const invite = 'Tilt to look around';
-  function say(text, ms) { word.textContent = text; button.classList.toggle('is-open', !!text); clearTimeout(note); if (ms) note = setTimeout(() => say(live || declined() ? '' : invite), ms); }
+  const invite = 'Allow tilt';
+  function say(text, ms) {
+    word.textContent = text;
+    button.setAttribute('aria-label', text ? text + (listening ? '. Turn off tilt' : text === invite ? '' : '. Allow tilt') : listening ? 'Turn off tilt' : invite);
+    button.classList.toggle('is-open', !!text); clearTimeout(note);
+    if (ms) note = setTimeout(() => say(listening || declined() ? '' : invite), ms);
+  }
   function paint() {
-    if (!supported || still.matches || !(live || declined() || silent && asks)) return button.remove();
-    button.setAttribute('aria-pressed', live); button.setAttribute('aria-label', 'Tilt the phone to look around the pictures'); button.classList.toggle('is-off', declined());
+    if (!supported || still.matches) return button.remove();
+    button.setAttribute('aria-pressed', listening); button.classList.toggle('is-off', !listening);
+    if (!busy && !listening) say(declined() ? '' : invite);
     const next = [...places][0];
     if (next && !(button.isConnected && places.has(button.parentElement))) { next.append(button); greet(); }
   }
@@ -127,15 +126,19 @@
   }
   button.addEventListener('click', async event => {
     event.preventDefault(); event.stopPropagation();
-    if (busy) return;
-    if (live) { remember(false); follow(); return say('Tilt is off', 1800); }
-    busy = true; let answer = 'granted';
-    try { if (asks) answer = await api.requestPermission(); } catch { answer = 'denied'; }
+    if (busy || !event.isTrusted || !supported || still.matches) return;
+    if (listening) { remember(false); follow(); return say('Tilt is off', 1800); }
+    busy = true;
+    const request = async sensor => {
+      try { return sensor?.requestPermission ? await sensor.requestPermission() : sensor ? 'granted' : 'unavailable'; }
+      catch { return 'denied'; }
+    };
+    const [answer, motion] = await Promise.all([request(api), request(window.DeviceMotionEvent)]);
     busy = false;
-    if (answer === 'denied') return say('Motion is blocked in your browser settings', 6000);
+    if (answer === 'denied') { remember(false); follow(); return say('Motion is blocked in your browser settings', 6000); }
     if (answer !== 'granted') return say(invite);
-    remember(true); try { sessionStorage.setItem('series:tilt-told', '1'); } catch {}
-    follow(true); say('Tilt your phone', 4200);
+    remember(true, motion === 'granted'); try { sessionStorage.setItem('series:tilt-told', '1'); } catch {}
+    follow(); say('Tilt your phone', 4200);
     // The browser can agree and still send nothing.
     setTimeout(() => { if (listening && !live) say('This phone sends no tilt', 5000); }, 2500);
   });
@@ -150,7 +153,8 @@
   });
   dispatchEvent(new Event('series:tilt'));
   if (!supported) return;
-  for (const kind of ['click', 'load', 'pageshow']) addEventListener(kind, () => { follow(); if (kind === 'click') setTimeout(follow, 1500); }, {passive:true});
+  for (const kind of ['amr-tilt-change', 'load', 'pageshow']) addEventListener(kind, () => follow(), {passive:true});
+  addEventListener('storage', e => { if (e.key === key && e.newValue === 'off' && listening) { remember(false); follow(); } });
   const fresh = () => { level = null; }; screen.orientation?.addEventListener?.('change', fresh); addEventListener('orientationchange', fresh);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { fresh(); follow(); } });
   still.addEventListener('change', follow);

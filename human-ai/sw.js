@@ -9,19 +9,19 @@ const root = new URL('./',self.location)
 // Keep one complete interface for slow return visits. The chapter and Academy
 // data cache survives interface updates, but a previous worker must not be
 // able to overwrite a new module with a response from its own installation.
-const interfaceCache = 'human-ai-interface-v45'
+const interfaceCache = 'human-ai-interface-v46'
 const bundle = new Set([
   './', 'book.js', 'book.css', 'academy.js', 'academy.css', 'media.js',
   'mentor.js', 'mentor.css', 'mentor-answers.js', 'mentor-search.js', 'search-index.js', 'mentor-voice.js',
   'amr-figure.js', 'amr-figure.css', 'amr-lessons.js', 'amr-tools.js',
   'tools.js', 'tools.css', 'labs.js', 'scene.js', 'models.js', 'labs.css', 'radar.js', 'forge.js'
 ].map(path=>new URL(path,root).href))
-const artCache = 'human-ai-companion-v2'
+const artCache = 'human-ai-companion-v3'
 const shared = new Set([
-  '/assets/series-art.css?v=9', '/js/series-art.js?v=8', '/js/series-tilt.js?v=1', '/js/series-model.js?v=2', '/js/card-turn.js?v=1',
+  '/ae-outcomes.js', '/assets/series-art.css?v=9', '/js/series-art.js?v=8', '/js/series-tilt.js?v=2', '/js/series-model.js?v=2', '/js/card-turn.js?v=1',
   '/assets/amr-network.css?v=mobile-3', '/js/amr-network.js', '/js/series-theme.js',
   '/js/mascot/amr-props.js?v=3', '/js/mascot/amr-proportions.js?v=films-2',
-  '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=2',
+  '/assets/amr-tilt.css?v=1', '/js/mascot/amr-tilt.js?v=3',
   '/js/mascot/amr-gyro.js?v=2', '/js/mascot/amr-gyro-art.js?v=5',
   '/js/mascot/amr-skeleton.js?v=films-2', '/js/mascot/amr-stand.js?v=air-1',
   '/js/mascot/amr-studio.js?v=air-1', '/js/mascot/amr-flow.js?v=air-1',

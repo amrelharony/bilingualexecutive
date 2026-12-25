@@ -124,3 +124,13 @@
 #landing-page .volume-links a, #landing-page .volume-links button { min-width:44px }
 #landing-page .volume-links > :is(a,button):hover { background:color-mix(in srgb,var(--teal) 8%, transparent); border-radius:8px }
 @media (max-width:410px) { #landing-page .volume-open { padding-inline:.62em; gap:.42em } }
+
+/* Keep a clear lane for the 66px figure beside both sets of mobile actions. */
+@media (max-width:699px) {
+  body #landing-page .series-hero { padding-bottom:clamp(6rem,calc(100svh - 44rem),9rem); }
+  #landing-page .volume-links { grid-template-columns:repeat(2,minmax(0,1fr)); padding-inline-end:calc(4.5rem + env(safe-area-inset-right)); }
+  #landing-page .volume-links > * { text-align:center; white-space:normal; line-height:1.3; }
+}
+@media (min-width:490px) and (max-width:699px) {
+  #landing-page .volume-links { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}

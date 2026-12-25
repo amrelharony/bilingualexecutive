@@ -1281,6 +1281,16 @@
         enabled = true;
         preparePhoneArt();
     }
+    window.addEventListener('amr-tilt-change', () => {
+        if (requesting) return;
+        const grant = !blocked() && window.AmrTilt?.read();
+        if (!!grant === enabled) return;
+        orientationAllowed = !!grant?.orientation;
+        motionAllowed = !!grant?.motion;
+        enabled = !!grant;
+        if (enabled) preparePhoneArt(); else clearLook();
+        availability();
+    });
     window.addEventListener('amr-chat-loaded', () => {
         if (!enabled && !requesting) window.AmrTilt?.offer(document.getElementById('amr-chat'), toggle, blocked);
     });

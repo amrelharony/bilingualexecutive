@@ -259,3 +259,16 @@ body .mast { padding-block:3px; }
   .book-info h1 {font-size:clamp(3.4rem,6.5vw,5.6rem)}
   .book-info .subtitle {font-size:clamp(1.3rem,2vw,1.8rem)}
 }
+
+/* Leave room for the whole calculator disclosure above the fixed chat bar. */
+@media (max-width: 700px) {
+  #chapter-plate:has(~ #review-case:not([hidden])) { height:clamp(6rem,calc(100svh - 43rem),46vw); }
+  html:has(.with-mentor) { scroll-padding-bottom:calc(7rem + env(safe-area-inset-bottom)); }
+  #review-case summary { min-height:48px; }
+}
+@media (max-width:355px), (max-width:700px) and (max-height:730px) {
+  #chapter-plate:has(~ #review-case:not([hidden])) { display:none; }
+  .chapter-title:has(+ #review-case:not([hidden])) { margin-block:.8rem; }
+  .chapter-title:has(+ #review-case:not([hidden])) #chapter-heading { font-size:1.65rem; }
+  #review-case { padding-inline:.7rem; font-size:.9rem; }
+}

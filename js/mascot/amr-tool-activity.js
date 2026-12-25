@@ -164,7 +164,12 @@
         clearTimeout(pendingCue);
         if (action.review?.cancelled) return;
         const detail = persist(action, receipt);
-        if (!detail.preview && receipt.snapshot?.kind !== 'decision') window.AmrProgress?.completed?.(action.id);
+        if (!detail.preview && receipt.snapshot?.kind !== 'decision') {
+            window.AmrProgress?.completed?.(action.id);
+            if (!detail.repeated && receipt.snapshot && typeof CustomEvent === 'function') {
+                document.dispatchEvent?.(new CustomEvent('ae:outcome',{detail:{action:'completed',content:'book-tool'}}));
+            }
+        }
         window.RunReview?.display(action.panel, detail);
         editedPanels.delete(action.panel);
         if (!show) return;

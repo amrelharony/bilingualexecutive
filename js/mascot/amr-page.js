@@ -386,9 +386,8 @@
         if (status.dataset.notice==='pin') statusLayout();
         if (scrollTimer) return;
         const box = figure.getBoundingClientRect();
-        // The welcome page scrolls long, wide cards behind him. He floats above
-        // them like any chat button instead of giving way to each link.
-        reserved = onWelcome || b.besideNav && innerWidth < 700 || !!figure.querySelector('.amr-tool-prompt')?.offsetWidth;
+        // The welcome shelf can scroll behind the figure. Its controls always win.
+        reserved = !onWelcome && (b.besideNav && innerWidth < 700 || !!figure.querySelector('.amr-tool-prompt')?.offsetWidth);
         shareTarget(box);
         delete companion.dataset.scrolling;
         if (!note.hidden && hidesContent()) note.hidden = true;

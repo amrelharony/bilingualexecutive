@@ -936,6 +936,9 @@ export function mountTool(container, chapter) {
   }, 'wb-link'))
   toolbar.append(button('See result ↓', () => {
     notify('result')
+    if (!matches(defaults) && !matches(example) && form.checkValidity()) {
+      document.dispatchEvent(new CustomEvent('ae:outcome',{detail:{action:'completed',content:'book-tool'}}))
+    }
     jump(live)
   }, 'wb-link wb-jump'))
   const ask = button('Ask Amr about this result', () => notify('ask'), 'wb-ask-amr')

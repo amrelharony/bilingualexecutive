@@ -9,7 +9,7 @@ const out = 'site-output';
 assert.equal(JSON.parse(read('vercel.json')).outputDirectory, out);
 // The gallery loads the tool labels without the rest of the reader bundle.
 const gallery = 'docs/amr-scenes.html';
-const files = new Set(['404.html', 'robots.txt', 'sitemap.xml', 'styles.css', gallery, 'js/components/shared/tab-registry.js']);
+const files = new Set(['404.html', 'ae-outcomes.js', 'robots.txt', 'sitemap.xml', 'styles.css', gallery, 'js/components/shared/tab-registry.js']);
 const bundled = new Set(JSON.parse(read('scripts/js-bundle.manifest.json')));
 const skip = new Set(['human-ai/index.html', 'assets/mascot.glb']);
 const list = dir => readdirSync(dir, { recursive: true }).map(p => p.replaceAll('\\', '/'));

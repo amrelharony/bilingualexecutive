@@ -159,8 +159,8 @@ function chapterPage(n, [name, intro]) {
       ${n === 8 ? reviewCase.replace(' hidden>', '>') : ''}
       <div id="chapter-body">
         <div class="read-actions">
-          <div><a href="chapters/${id}.epub" download aria-label="Download chapter ${n} EPUB">EPUB ↓</a>
-          <a href="chapters/${id}.pdf" download aria-label="Download chapter ${n} PDF">PDF ↓</a></div>
+          <div><a href="chapters/${id}.epub" download="Leading-Human-AI-Teams-chapter-${id}.epub" aria-label="Download chapter ${n} EPUB">EPUB ↓</a>
+          <a href="chapters/${id}.pdf" download="Leading-Human-AI-Teams-chapter-${id}.pdf" aria-label="Download chapter ${n} PDF">PDF ↓</a></div>
         </div>
         <details class="outline"><summary>In this chapter</summary>${outline.join('')}</details>
         <article class="reading" aria-labelledby="chapter-heading" data-chapter="${n}">${source}</article>

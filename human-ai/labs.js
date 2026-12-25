@@ -579,6 +579,7 @@ function studio(root,view,app,index,setModel) {
     side.append(buttons,feedback,manual,action('Edit inputs',()=>move(0),'secondary'))
     output.replaceChildren(body,side)
     notify('result')
+    if (!sample) document.dispatchEvent(new CustomEvent('ae:outcome',{detail:{action:'completed',content:'book-tool'}}))
     output.focus({preventScroll:true})
     output.scrollIntoView({block:'start'})
   }

@@ -128,14 +128,14 @@ test('One online visit is enough for the header and the cover', async () => {
 
 test('An update removes every earlier copy of Book 2 and nothing else', async () => {
   const earlier = Array.from({ length: 33 }, (_, i) => 'human-ai-interface-v' + (i + 2))
-  const worker = serviceWorker([...earlier, 'human-ai-companion-v1', 'human-ai-companion-v2', 'human-ai-public-v1', 'another-app'])
+  const worker = serviceWorker([...earlier, 'human-ai-companion-v1', 'human-ai-companion-v2', 'human-ai-companion-v3', 'human-ai-public-v1', 'another-app'])
   // Chapters that were read are saved beside the interface. They stay, in their newest copy.
   const chapter = root + 'chapter-3.html'
   worker.stores.get('human-ai-interface-v33').set(chapter, new Response('older')).set(root + 'chapter-5.html', new Response('five'))
   worker.stores.get('human-ai-interface-v34').set(chapter, new Response('newer')).set(root + 'book.js', new Response('old script'))
   await worker.activate()
   const kept = [...worker.stores.keys()]
-  assert.deepEqual(kept.slice(0, 3), ['human-ai-companion-v2', 'human-ai-public-v1', 'another-app'])
+  assert.deepEqual(kept.slice(0, 3), ['human-ai-companion-v3', 'human-ai-public-v1', 'another-app'])
   assert.equal(kept.length, 4)
   const saved = worker.stores.get(kept[3])
   assert.deepEqual([...saved.keys()].sort(), [chapter, root + 'chapter-5.html'])

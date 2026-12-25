@@ -743,6 +743,9 @@ function setupMotion(figure,dock,avatar,reduced,quiet) {
     update(tilt.read(), !orientation && !motion ? 'Motion access was denied. You can still use touch.' : '')
   }
   button.onclick = toggle
+  window.addEventListener('amr-tilt-change', () => {
+    if (!pending && !!grant !== !!tilt?.read()) update(tilt?.read())
+  })
   update(tilt?.read())
   const changeStyle = value => {
     quiet = value

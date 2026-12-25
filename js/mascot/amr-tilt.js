@@ -28,6 +28,7 @@
             if (decision === 'off') localStorage.setItem(key, 'off');
             else localStorage.removeItem(key);
         } catch {}
+        window.dispatchEvent?.(new Event('amr-tilt-change'));
         if (card && !card.hasAttribute('aria-busy')) card.remove();
     }
     function offer(dialog, allow, blocked) {

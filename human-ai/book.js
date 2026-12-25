@@ -266,7 +266,7 @@ async function reader() {
       </button></div>
     <div>${extra ? `<a href="leading-human-ai-teams.epub" download aria-label="Download full EPUB">Full EPUB <span aria-hidden="true">↓</span></a>
       <a href="leading-human-ai-teams.pdf" download aria-label="Download full PDF">Full PDF <span aria-hidden="true">↓</span></a>` :
-      '<a href="'+root+'.epub" download>EPUB ↓</a><a href="'+root+'.pdf" download>PDF ↓</a>'}</div>
+      '<a href="'+root+'.epub" download="Leading-Human-AI-Teams-chapter-'+padded(chapter)+'.epub">EPUB ↓</a><a href="'+root+'.pdf" download="Leading-Human-AI-Teams-chapter-'+padded(chapter)+'.pdf">PDF ↓</a>'}</div>
     <progress id="progress" max="100" value="0" aria-label="Reading progress"></progress>
   </div>`
   if (readyArticle) {
